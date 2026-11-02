@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.dafifi.betterworldgen.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "MultiNoiseBiomeSourceMixin",
+    "NoiseChunkMixin",
+    "PrimaryLevelDataMixin",
+    "SplineCoordinateMixin"
+  ],
+  "client": [
+    "CreateWorldScreenMixin",
+    "WorldTabMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

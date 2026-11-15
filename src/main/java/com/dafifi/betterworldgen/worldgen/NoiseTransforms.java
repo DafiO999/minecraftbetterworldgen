@@ -1,0 +1,103 @@
+package com.dafifi.betterworldgen.worldgen;
+
+import com.dafifi.betterworldgen.GenerationConfig;
+
+/**
+ * Pure math applied to vanilla's own Overworld noise axes. Every transform is the identity at the Vanilla value,
+ * continuous, and monotonic, so vanilla's terrain splines and biome tables keep working on the result.
+ */
+public final class NoiseTransforms {
+    /** Continentalness shift per unit of ocean amount away from Vanilla. */
+    public static final double OCEAN_BIAS_SCALE = 0.32;
+    /** Erosion shift at the extremes of the Erosion setting. */
+    public static final double EROSION_BIAS_SCALE = 0.4;
+    /** Erosion shift per unit of mountain amount away from Vanilla (lower erosion is where vanilla builds mountains). */
+    public static final double MOUNTAIN_EROSION_SCALE = 0.35;
+    /** Terrain offset of roughly Y=100: mountain height scales the offset above this level. */
+    static final double MOUNTAIN_BASE_OFFSET = -0.22;
+    /** Terrain offset of a surface at sea level (Y=63): ocean depth scales the offset below this level. */
+    static final double SEA_LEVEL_OFFSET = -0.508;
+    /** Offset of roughly Y=270, above which scaled mountains are compressed so peaks stay below the build limit. */
+    static final double OFFSET_SOFT_CAP = 1.1;
+
+    /** Half-width, in |weirdness|, of the valley band where vanilla carves rivers (peaks-and-valleys below -0.85). */
+    static final double RIVER_BAND = 0.05;
+    /** Weirdness magnitude where peaks-and-valleys reaches its maximum (the ridge tops). */
+    static final double PEAK_CENTER = 2.0 / 3.0;
+    static final double PEAK_BAND = 0.1;
+    static final double PEAK_REACH = 1.0 / 3.0;
+
+    /** Centre and half-width of vanilla's coast continentalness band, where beaches are placed. */
+    static final double COAST_CENTER = -0.15;
+    static final double COAST_BAND = 0.04;
+    static final double COAST_REACH = 0.12;
+
+    private NoiseTransforms() {}
+
+    public static double oceanBias(GenerationConfig config) {
+        return (1.0 - config.oceanAmount()) * OCEAN_BIAS_SCALE;
+    }
+
+    public static double erosion(double erosion, GenerationConfig config) {
+        double result = erosion + config.erosion() * EROSION_BIAS_SCALE;
+        if (!config.isLegacy()) result -= (config.mountainAmount() - 1.0) * MOUNTAIN_EROSION_SCALE;
+        return result;
+    }
+
+    /**
+     * Transforms the terrain offset (vanilla's base surface height): below sea level it scales the depth of the seabed,
+     * above about Y=100 it scales the height of hills and mountains.
+     */
+    public static double offset(double offset, GenerationConfig config) {
+        if (offset < SEA_LEVEL_OFFSET) return SEA_LEVEL_OFFSET + (offset - SEA_LEVEL_OFFSET) * config.oceanDepth();
+        if (offset <= MOUNTAIN_BASE_OFFSET || config.mountainHeight() == 1.0) return offset;
+        double scaled = MOUNTAIN_BASE_OFFSET + (offset - MOUNTAIN_BASE_OFFSET) * config.mountainHeight();
+        // Taller mountains are compressed above the cap (or above the original height, if that is higher) so they
+        // approach the build limit gradually instead of being cut flat by it.
+        double cap = Math.max(OFFSET_SOFT_CAP, offset);
+        return scaled <= cap ? scaled : cap + (scaled - cap) * 0.25;
+    }
+
+    /**
+     * Widens or narrows the river valleys (weirdness near 0) and the high ridges (|weirdness| near 2/3) while keeping
+     * the sign of weirdness, which vanilla uses to choose biome variants.
+     */
+    public static double weirdness(double weirdness, GenerationConfig config) {
+        double magnitude = Math.abs(weirdness);
+        if (magnitude >= 1.0) return weirdness;
+        magnitude = stretch(magnitude, 0.0, RIVER_BAND, 1.0, config.riverWidth());
+        magnitude = stretchAround(magnitude, PEAK_CENTER, PEAK_BAND, PEAK_REACH, config.peaks());
+        return Math.copySign(magnitude, weirdness);
+    }
+
+    /** Widens or narrows the band of continentalness that vanilla turns into beaches. Used for biome lookups only. */
+    public static double beachContinentalness(double continentalness, GenerationConfig config) {
+        return stretchAround(continentalness, COAST_CENTER, COAST_BAND, COAST_REACH, config.beachWidth());
+    }
+
+    /**
+     * Maps [origin, origin + band * factor] onto [origin, origin + band] and [origin + band * factor, end] onto
+     * [origin + band, end], so the band covers {@code factor} times more of the input range.
+     */
+    static double stretch(double value, double origin, double band, double end, double factor) {
+        if (factor == 1.0) return value;
+        double scaledBand = Math.min(band * factor, (end - origin) * 0.95);
+        double offset = value - origin;
+        if (offset <= scaledBand) return origin + offset * band / scaledBand;
+        if (value >= end) return value;
+        return origin + band + (offset - scaledBand) * (end - origin - band) / (end - origin - scaledBand);
+    }
+
+    /** {@link #stretch} applied symmetrically on both sides of {@code center}, reaching identity at {@code reach}. */
+    static double stretchAround(double value, double center, double band, double reach, double factor) {
+        if (factor == 1.0) return value;
+        double offset = value - center;
+        double distance = Math.abs(offset);
+        if (distance >= reach) return value;
+        return center + Math.copySign(stretch(distance, 0.0, band, reach, factor), offset);
+    }
+
+    public static int scaledCoordinate(int coordinate, double scale) {
+        return scale == 1.0 ? coordinate : (int) Math.round(coordinate / scale);
+    }
+}

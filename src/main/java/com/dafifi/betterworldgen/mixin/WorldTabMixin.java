@@ -2,7 +2,6 @@ package com.dafifi.betterworldgen.mixin;
 
 import com.dafifi.betterworldgen.client.ClientDraftConfigs;
 import com.dafifi.betterworldgen.client.WorldGenerationSettingsScreen;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -26,7 +25,7 @@ public abstract class WorldTabMixin extends GridLayoutTab {
         ClientDraftConfigs.get(createWorldScreen);
         this.layout.addChild(
             Button.builder(Component.translatable("betterworldgen.open_settings"), button ->
-                Minecraft.getInstance().setScreen(new WorldGenerationSettingsScreen(createWorldScreen)))
+                WorldGenerationSettingsScreen.open(createWorldScreen))
                 .width(310)
                 .build(),
             3,

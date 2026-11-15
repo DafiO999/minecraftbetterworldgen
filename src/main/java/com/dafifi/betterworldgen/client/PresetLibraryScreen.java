@@ -1,19 +1,19 @@
 package com.dafifi.betterworldgen.client;
 
 import com.dafifi.betterworldgen.GenerationConfig;
+import com.dafifi.betterworldgen.ShareCode;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-final class PresetLibraryScreen extends Screen {
+final class PresetLibraryScreen extends BaseScreen {
     private static final int PAGE_SIZE = 5;
     private final WorldGenerationSettingsScreen parent;
     private EditBox nameBox;
@@ -53,7 +53,7 @@ final class PresetLibraryScreen extends Screen {
             int y = 80 + row * 25;
             this.addRenderableWidget(Button.builder(Component.literal(entry.getKey()), ignored -> {
                 this.parent.setConfig(entry.getValue());
-                this.minecraft.setScreen(this.parent);
+                BaseScreen.show(this.parent);
             }).bounds(contentStart, y, presetWidth, 20).build());
             boolean isDefault = this.defaultPresetName.filter(entry.getKey()::equals).isPresent();
             this.addRenderableWidget(Button.builder(Component.translatable(
@@ -73,6 +73,13 @@ final class PresetLibraryScreen extends Screen {
             .bounds(contentStart + 35, this.height - 50, 30, 20).build();
         next.active = this.page < maxPage;
         this.addRenderableWidget(next);
+        int codeWidth = 90;
+        this.addRenderableWidget(Button.builder(Component.translatable("betterworldgen.copy_code"), ignored -> this.copyCode())
+            .bounds(contentStart + contentWidth - codeWidth * 2 - gap, this.height - 50, codeWidth, 20)
+            .tooltip(Tooltip.create(Component.translatable("betterworldgen.copy_code.tooltip"))).build());
+        this.addRenderableWidget(Button.builder(Component.translatable("betterworldgen.paste_code"), ignored -> this.pasteCode())
+            .bounds(contentStart + contentWidth - codeWidth, this.height - 50, codeWidth, 20)
+            .tooltip(Tooltip.create(Component.translatable("betterworldgen.paste_code.tooltip"))).build());
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, ignored -> this.onClose())
             .bounds(center - 75, this.height - 27, 150, 20).build());
     }
@@ -85,6 +92,22 @@ final class PresetLibraryScreen extends Screen {
         } catch (IOException exception) {
             this.status = Component.literal(exception.getMessage()).withColor(0xFF7070);
         }
+    }
+
+    private void copyCode() {
+        this.minecraft.keyboardHandler.setClipboard(ShareCode.encode(this.parent.getConfig()));
+        this.status = Component.translatable("betterworldgen.code_copied");
+    }
+
+    private void pasteCode() {
+        String clipboard = this.minecraft.keyboardHandler.getClipboard();
+        Optional<GenerationConfig> config = ShareCode.decode(clipboard);
+        if (config.isEmpty()) {
+            this.status = Component.translatable("betterworldgen.code_invalid").withColor(0xFF7070);
+            return;
+        }
+        this.parent.setConfig(config.get());
+        BaseScreen.show(this.parent);
     }
 
     private void delete(String name) {
@@ -116,18 +139,17 @@ final class PresetLibraryScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parent);
+        BaseScreen.show(this.parent);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 15, 0xFFFFFF);
+    protected void renderContents(Canvas canvas) {
+        canvas.centeredText(this.title, this.width / 2, 15, 0xFFFFFFFF);
         Component defaultValue = this.defaultPresetName
             .<Component>map(Component::literal)
             .orElseGet(() -> Component.translatable("betterworldgen.value.vanilla"));
-        graphics.drawCenteredString(this.font, Component.translatable("betterworldgen.default_for_new_worlds", defaultValue),
-            this.width / 2, 66, 0xA0A0A0);
-        graphics.drawCenteredString(this.font, this.status, this.width / 2, this.height - 62, 0xA0A0A0);
+        canvas.centeredText(Component.translatable("betterworldgen.default_for_new_worlds", defaultValue),
+            this.width / 2, 66, 0xFFA0A0A0);
+        canvas.centeredText(this.status, this.width / 2, this.height - 62, 0xFFA0A0A0);
     }
 }

@@ -2,7 +2,7 @@ package com.dafifi.betterworldgen.client;
 
 import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.GenerationConfig;
-import com.dafifi.betterworldgen.WorldgenSetting;
+import com.dafifi.betterworldgen.PresetCodec;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -20,15 +20,19 @@ import java.util.Map;
 import java.util.Optional;
 import net.neoforged.fml.loading.FMLPaths;
 
+/** Named presets and the default preset for new worlds, stored in {@code config/betterworldgen/presets.json}. */
 final class PresetRepository {
     private static final int FORMAT_VERSION = 1;
     private static final String FORMAT_VERSION_KEY = "formatVersion";
     private static final String DEFAULT_PRESET_KEY = "defaultPreset";
     private static final String PRESETS_KEY = "presets";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("betterworldgen").resolve("presets.json");
 
     private PresetRepository() {}
+
+    private static Path file() {
+        return FMLPaths.CONFIGDIR.get().resolve("betterworldgen").resolve("presets.json");
+    }
 
     static Map<String, GenerationConfig> load() {
         return new LinkedHashMap<>(read().presets());
@@ -46,20 +50,16 @@ final class PresetRepository {
 
     private static PresetData read() {
         Map<String, GenerationConfig> presets = new LinkedHashMap<>();
-        if (!Files.isRegularFile(FILE)) return new PresetData(presets, null);
-        try (Reader reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
+        Path file = file();
+        if (!Files.isRegularFile(file)) return new PresetData(presets, null);
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
             boolean structured = root.has(FORMAT_VERSION_KEY) && root.has(PRESETS_KEY) && root.get(PRESETS_KEY).isJsonObject();
             JsonObject presetValues = structured ? root.getAsJsonObject(PRESETS_KEY) : root;
             for (Map.Entry<String, JsonElement> entry : presetValues.entrySet()) {
                 if (!entry.getValue().isJsonObject()) continue;
                 try {
-                    GenerationConfig config = GenerationConfig.VANILLA;
-                    JsonObject values = entry.getValue().getAsJsonObject();
-                    for (WorldgenSetting setting : WorldgenSetting.values()) {
-                        if (values.has(setting.id())) config = config.with(setting, values.get(setting.id()).getAsDouble());
-                    }
-                    presets.put(entry.getKey(), config);
+                    presets.put(entry.getKey(), PresetCodec.fromJson(entry.getValue().getAsJsonObject(), GenerationConfig.VANILLA));
                 } catch (RuntimeException exception) {
                     BetterWorldGeneration.LOGGER.warn("Could not load world generation preset {}", entry.getKey(), exception);
                 }
@@ -105,7 +105,8 @@ final class PresetRepository {
     }
 
     private static void write(Map<String, GenerationConfig> presets, String defaultPresetName) throws IOException {
-        Files.createDirectories(FILE.getParent());
+        Path file = file();
+        Files.createDirectories(file.getParent());
         JsonObject root = new JsonObject();
         root.addProperty(FORMAT_VERSION_KEY, FORMAT_VERSION);
         if (defaultPresetName != null && presets.containsKey(defaultPresetName)) {
@@ -113,18 +114,14 @@ final class PresetRepository {
         }
         JsonObject presetValues = new JsonObject();
         for (Map.Entry<String, GenerationConfig> entry : presets.entrySet()) {
-            JsonObject values = new JsonObject();
-            for (WorldgenSetting setting : WorldgenSetting.values()) {
-                values.addProperty(setting.id(), entry.getValue().get(setting));
-            }
-            presetValues.add(entry.getKey(), values);
+            presetValues.add(entry.getKey(), PresetCodec.toJson(entry.getValue()));
         }
         root.add(PRESETS_KEY, presetValues);
-        Path temporary = FILE.resolveSibling(FILE.getFileName() + ".tmp");
+        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
         try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
             GSON.toJson(root, writer);
         }
-        Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
     record NamedPreset(String name, GenerationConfig config) {}

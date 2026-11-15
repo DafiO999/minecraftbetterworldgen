@@ -2,7 +2,6 @@ package com.dafifi.betterworldgen.client;
 
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -24,25 +23,24 @@ final class WorldgenSlider extends AbstractSliderButton {
         this.updateMessage();
     }
 
+    /** Moves the slider to the value currently in the config, e.g. after the value was typed in. */
+    void syncFromConfig() {
+        this.value = this.setting.normalize(this.configSupplier.get().get(this.setting));
+        this.updateMessage();
+    }
+
     @Override
     protected void updateMessage() {
         if (this.setting == null) return;
         double current = this.setting.denormalize(this.value);
-        String displayed;
-        if (this.setting.format() == WorldgenSetting.Format.PERCENT) {
-            displayed = Math.round(current * 100.0) + "%";
-        } else {
-            displayed = String.format(Locale.ROOT, "%+.2f", current);
-        }
-        Component value = Math.abs(current - this.setting.vanilla()) < 0.001
+        Component value = this.setting.isVanilla(current)
             ? Component.translatable("betterworldgen.value.vanilla")
-            : Component.literal(displayed);
+            : Component.literal(this.setting.formatDisplay(current));
         this.setMessage(Component.translatable(this.setting.translationKey()).append(": ").append(value));
     }
 
     @Override
     protected void applyValue() {
-        double denormalized = this.setting.denormalize(this.value);
-        this.configConsumer.accept(this.configSupplier.get().with(this.setting, denormalized));
+        this.configConsumer.accept(this.configSupplier.get().with(this.setting, this.setting.denormalize(this.value)));
     }
 }

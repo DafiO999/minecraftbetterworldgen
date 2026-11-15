@@ -6,10 +6,10 @@ license="${mod_license}"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-logoFile="betterworldgen.png"
+${mod_icon_key}="betterworldgen.png"
 authors="dafifi"
 description='''
-Shape oceans, continents, mountains, terrain, and climate from Minecraft's Create World menu while preserving vanilla seed-based generation. Includes per-world settings, presets, randomization, and a statistical preview.
+Shape oceans, continents, rivers, mountains, terrain and climate from Minecraft's Create World menu while preserving vanilla seed-based generation. Includes a live world preview, per-world settings, presets, share codes and dedicated server support.
 '''
 
 [[mixins]]
@@ -18,7 +18,7 @@ config="betterworldgen.mixins.json"
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
-versionRange="[${neo_version},)"
+versionRange="${neo_version_range}"
 ordering="NONE"
 side="BOTH"
 

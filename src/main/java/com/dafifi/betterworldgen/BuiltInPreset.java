@@ -17,7 +17,13 @@ public enum BuiltInPreset {
     FROZEN_WORLD("frozen_world", GenerationConfig.VANILLA
         .with(WorldgenSetting.TEMPERATURE, -0.9).with(WorldgenSetting.CLIMATE_REGION_SIZE, 1.6)),
     LUSH_WORLD("lush_world", GenerationConfig.VANILLA
-        .with(WorldgenSetting.HUMIDITY, 0.85).with(WorldgenSetting.TEMPERATURE, 0.15).with(WorldgenSetting.CLIMATE_REGION_SIZE, 1.4));
+        .with(WorldgenSetting.HUMIDITY, 0.85).with(WorldgenSetting.TEMPERATURE, 0.15).with(WorldgenSetting.CLIMATE_REGION_SIZE, 1.4)),
+    RIVERLANDS("riverlands", GenerationConfig.VANILLA
+        .with(WorldgenSetting.RIVER_FREQUENCY, 1.8).with(WorldgenSetting.RIVER_WIDTH, 2.2).with(WorldgenSetting.BEACH_WIDTH, 1.5)
+        .with(WorldgenSetting.EROSION, 0.25)),
+    HIGHLANDS("highlands", GenerationConfig.VANILLA
+        .with(WorldgenSetting.EROSION, -0.6).with(WorldgenSetting.PEAKS, 1.6).with(WorldgenSetting.OCEAN_AMOUNT, 0.7)
+        .with(WorldgenSetting.TERRAIN_ROUGHNESS, 1.2));
 
     private final String id;
     private final GenerationConfig config;
@@ -27,6 +33,7 @@ public enum BuiltInPreset {
         this.config = config;
     }
 
+    public String id() { return this.id; }
     public String translationKey() { return "betterworldgen.preset." + this.id; }
     public GenerationConfig config() { return this.config; }
 }

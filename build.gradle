@@ -1,83 +1,167 @@
+// Shared build logic for every Minecraft target in versions/.
+// Each target compiles the shared sources in src/ after resolving their `//#if MC ...` blocks for its version.
 plugins {
-    id 'java-library'
-    id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.144'
-    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.148' apply false
 }
 
-version = mod_version
-group = mod_group_id
+def activeVersion = providers.gradleProperty('active_version').get()
 
-base {
-    archivesName = mod_id
+// ./gradlew releaseJars collects the jar of every released target into build/release.
+tasks.register('releaseJars', Copy) {
+    group = 'build'
+    description = 'Builds the released jars and copies them to build/release.'
+    into layout.buildDirectory.dir('release')
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'net.neoforged.moddev'
 
-sourceSets.main.resources {
-    srcDir('src/generated/resources')
-    exclude('src/generated/**/.cache')
-}
+    def mcVersion = property('minecraft_version') as String
+    def isActive = mcVersion == activeVersion
+    def targetLabel = (findProperty('target_label') ?: mcVersion) as String
+    def isRelease = (findProperty('release') ?: 'false').toBoolean()
+    def jarFrom = findProperty('jar_from') as String
 
-neoForge {
-    version = project.neo_version
+    version = "${mod_version}+mc${targetLabel}"
+    group = mod_group_id
+    base.archivesName = mod_id
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
+    def javaVersion = property('java_version') as int
+    java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+
+    repositories {
+        mavenCentral()
     }
 
-    runs {
-        client { client() }
-        server {
-            server()
-            programArgument '--nogui'
+    // The target matching `active_version` compiles src/ directly so the IDE maps it to a real classpath.
+    // Every other target compiles a preprocessed copy.
+    def preprocessMain = tasks.register('preprocessMain', bwg.PreprocessTask) {
+        source = rootProject.file('src/main/java')
+        output = layout.buildDirectory.dir('preprocessed/main/java')
+        minecraftVersion = mcVersion
+    }
+    def preprocessResources = tasks.register('preprocessResources', bwg.PreprocessTask) {
+        source = rootProject.file('src/main/resources')
+        output = layout.buildDirectory.dir('preprocessed/main/resources')
+        minecraftVersion = mcVersion
+    }
+    def preprocessTest = tasks.register('preprocessTest', bwg.PreprocessTask) {
+        source = rootProject.file('src/test/java')
+        output = layout.buildDirectory.dir('preprocessed/test/java')
+        minecraftVersion = mcVersion
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = isActive ? [rootProject.file('src/main/java')] : [preprocessMain]
+            // Resources are always preprocessed: JSON cannot keep disabled lines as comments.
+            resources.srcDirs = [preprocessResources]
         }
-        configureEach {
-            logLevel = org.slf4j.event.Level.INFO
+        test {
+            java.srcDirs = isActive ? [rootProject.file('src/test/java')] : [preprocessTest]
+            resources.srcDirs = []
         }
     }
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
+    tasks.register('activate', bwg.ActivateVersionTask) {
+        group = 'versions'
+        description = "Rewrites the shared sources in src/ for Minecraft ${mcVersion} and makes it the IDE target."
+        sourceDirectories.from(rootProject.file('src/main/java'), rootProject.file('src/test/java'))
+        minecraftVersion = mcVersion
+        def propertiesFile = rootProject.file('gradle.properties')
+        doLast {
+            propertiesFile.text = propertiesFile.text.replaceAll(/(?m)^active_version=.*$/, "active_version=${mcVersion}")
+            logger.lifecycle('Reload the Gradle project in your IDE to switch its classpath.')
         }
     }
-}
 
-var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
-    var replaceProperties = [
-        minecraft_version: minecraft_version,
-        minecraft_version_range: minecraft_version_range,
-        neo_version: neo_version,
-        loader_version_range: loader_version_range,
-        mod_id: mod_id,
-        mod_name: mod_name,
-        mod_license: mod_license,
-        mod_version: mod_version
+    neoForge {
+        version = property('neo_version')
+
+        runs {
+            client {
+                client()
+            }
+            server {
+                server()
+                programArgument '--nogui'
+            }
+            // Headless smoke test used by scripts/smoke-test.sh: generates a world, logs BWG-SELFTEST lines, stops.
+            selftest {
+                server()
+                programArgument '--nogui'
+                systemProperty 'betterworldgen.selftest', 'true'
+                gameDirectory = project.file('run/selftest')
+            }
+            configureEach {
+                logLevel = org.slf4j.event.Level.INFO
+            }
+        }
+
+        mods {
+            "${mod_id}" {
+                sourceSet(sourceSets.main)
+            }
+        }
+    }
+
+    neoForge.addModdingDependenciesTo(sourceSets.test)
+
+    dependencies {
+        testImplementation platform('org.junit:junit-bom:5.13.4')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.named('test', Test) {
+        useJUnitPlatform()
+    }
+
+    def replaceProperties = [
+        minecraft_version      : mcVersion,
+        minecraft_version_range: (findProperty('minecraft_version_range') ?: "[${mcVersion}]") as String,
+        neo_version_range      : (findProperty('neo_version_range') ?: "[${property('neo_version')},)") as String,
+        loader_version_range   : '[1,)',
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_license            : mod_license,
+        mod_version            : mod_version,
+        mod_icon_key           : (findProperty('mod_icon_key') ?: 'logoFile') as String,
     ]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from 'src/main/templates'
-    into 'build/generated/sources/modMetadata'
-}
-
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-}
-
-tasks.named('jar', Jar).configure {
-    from('LICENSE') {
-        into 'META-INF'
+    def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+        inputs.properties replaceProperties
+        expand replaceProperties
+        from rootProject.file('src/main/templates')
+        into layout.buildDirectory.dir('generated/sources/modMetadata')
     }
-}
+    sourceSets.main.resources.srcDir generateModMetadata
+    neoForge.ideSyncTask generateModMetadata
 
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = javaVersion
+    }
+
+    tasks.named('jar', Jar) {
+        from(rootProject.file('LICENSE')) {
+            into 'META-INF'
+        }
+    }
+
+    // Targets that are not released themselves prove that a released jar also fits their Minecraft version.
+    if (jarFrom != null) {
+        def verifySharedJar = tasks.register('verifySharedJar', bwg.VerifySharedJarTask) {
+            group = 'verification'
+            description = "Checks that the Minecraft ${jarFrom} jar is binary compatible with Minecraft ${mcVersion}."
+            classes = tasks.named('compileJava').flatMap { it.destinationDirectory }
+            releasedClasses = project(":${jarFrom}").tasks.named('compileJava').flatMap { it.destinationDirectory }
+            releasedVersion = jarFrom
+            report = layout.buildDirectory.file('verify-shared-jar.txt')
+        }
+        tasks.named('check') { dependsOn verifySharedJar }
+    }
+    if (isRelease) {
+        rootProject.tasks.named('releaseJars', Copy) { from(tasks.named('jar')) }
     }
 }

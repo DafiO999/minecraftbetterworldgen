@@ -4,10 +4,18 @@
   "package": "com.dafifi.betterworldgen.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+//#if MC >= 26.3
+    "DensityCompilerMixin",
+    "NoiseRouterMixin",
+//#else
+    "HolderHolderMixin",
     "MultiNoiseBiomeSourceMixin",
     "NoiseChunkMixin",
-    "PrimaryLevelDataMixin",
-    "SplineCoordinateMixin"
+    "SpawnFinderMixin",
+    "RandomStateMixin",
+    "SplineCoordinateMixin",
+//#endif
+    "PrimaryLevelDataMixin"
   ],
   "client": [
     "CreateWorldScreenMixin",

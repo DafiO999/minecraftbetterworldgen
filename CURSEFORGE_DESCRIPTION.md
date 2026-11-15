@@ -11,6 +11,8 @@ Leave every slider at **Vanilla** and world generation remains unchanged.
 - **Ocean Amount** — create land-heavy worlds or worlds dominated by water.
 - **Continent Size** — choose between small scattered landmasses and broad continents.
 - **Ocean Depth** — make ocean floors generally shallower or deeper.
+- **Beach Width** — wider or narrower sandy shores.
+- **River Frequency** and **River Width** — more, fewer, wider or narrower rivers and valleys.
 
 ## Terrain
 
@@ -18,6 +20,8 @@ Leave every slider at **Vanilla** and world generation remains unchanged.
 - **Mountain Height** — adjust the typical height of mountain ranges.
 - **Mountain Size** — change the horizontal scale of mountain regions.
 - **Terrain Roughness** — produce smoother terrain or more rugged, cliff-heavy landscapes.
+- **Erosion** — broad plains and swamps, or highlands and plateaus.
+- **Peak Ridges** — more or fewer jagged peak ridges.
 
 ## Climate & Biomes
 
@@ -31,8 +35,21 @@ Leave every slider at **Vanilla** and world generation remains unchanged.
 - Randomize all generation settings for a surprise world.
 - Save and load your own named presets.
 - Set any saved preset as the automatic default for newly opened Create World screens.
-- Choose from built-in presets including **Supercontinent**, **Archipelago**, **Alpine World**, **Great Ranges**, **Flatlands**, **Desert World**, **Frozen World**, and **Lush World**.
-- View a seed-based statistical preview while configuring the world.
+- Type exact values next to each slider.
+- Choose from built-in presets including **Supercontinent**, **Archipelago**, **Alpine World**, **Great Ranges**, **Flatlands**, **Desert World**, **Frozen World**, **Lush World**, **Riverlands**, and **Highlands**.
+- Preview sampled terrain heights and biomes for your seed and settings on a zoomable map.
+- Share your settings with a short code (Copy Code / Paste Code).
+
+## Servers
+
+- Dedicated servers choose the generation of new worlds in `config/betterworldgen/server.json` (a preset name or share code, plus optional single values).
+- `/betterworldgen info` shows a world's settings and its share code.
+
+## Versions
+
+Use the shared JAR for Minecraft 1.21–1.21.11 or the separate JAR for 26.1.2, 26.2, or 26.3. All files require NeoForge.
+
+On Minecraft versions through 26.2, worlds created with Better World Generation 1.0.x keep their legacy generator. On 26.3, new chunks use the updated generator and may form seams along existing terrain.
 
 ## Per-World Generation
 
@@ -48,9 +65,4 @@ The changes apply only to the **Overworld**. The Nether and End remain untouched
 4. Adjust the sliders or select a preset.
 5. Create the world normally.
 
-The preview is an approximation of the selected world's statistical character, not an exact map. Individual mountains, coastlines, and biomes are still determined procedurally from the seed.
-
-## Compatibility
-
-- **Minecraft:** 1.21.1
-- **Mod loader:** NeoForge
+If the preview is hidden, widen the game window or lower Minecraft’s GUI Scale.

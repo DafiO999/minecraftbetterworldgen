@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
     }
 }
 
@@ -10,3 +11,8 @@ plugins {
 
 rootProject.name = 'better-world-generation'
 
+// Every directory in versions/ with a gradle.properties file is one Minecraft target.
+file('versions').listFiles().findAll { new File(it, 'gradle.properties').isFile() }.sort { it.name }.each { dir ->
+    include(":${dir.name}")
+    project(":${dir.name}").projectDir = dir
+}

@@ -1,83 +1,108 @@
-# Better World Generation
+<h1 align="center">Better World Generation</h1>
 
-Better World Generation is a NeoForge mod that adds seed-based world generation controls to Minecraft's **Create World** screen.
+<p align="center">
+  Design your Overworld from Minecraft's <b>Create New World</b> screen: plan continents, islands and mountain ranges, or tune vanilla's terrain and climate, and see a live map before you generate.
+</p>
 
-Design a world's layout, check it on a live map of the real terrain, and generate it. The player chooses how many continents there are and how big they are, how many mountain ranges each one has and how long they are, how many islands and lakes, and how big the world is. The mod turns those choices into a layout plan for the seed. The plan drives vanilla's own large-scale terrain inputs, continentalness and erosion. Vanilla then generates the actual world from them: terrain shape, caves, rivers, surface and biomes. Planned mountain ranges become real vanilla mountains, and the land between them stays ordinary plains, forests and hills.
+<p align="center">
+  <a href="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml"><img alt="Build" src="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/better-world-generation"><img alt="CurseForge" src="https://img.shields.io/badge/CurseForge-download-F16436?logo=curseforge&logoColor=white"></a>
+  <img alt="Minecraft 1.21 – 26.3" src="https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%2026.3-62B47A">
+  <img alt="NeoForge" src="https://img.shields.io/badge/loader-NeoForge-E68C37">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-The **Advanced** tabs keep direct adjustments of vanilla's noise. In a **Classic** world, which has no layout plan, they are the only controls. Every Advanced control has an exact **Vanilla** value, and a Classic world with everything at Vanilla generates exactly like vanilla.
+<p align="center">
+  <img src="docs/images/river-valley.jpg" alt="A wide river winding between forested hills and snowy peaks" width="100%">
+</p>
 
-## Supported versions
+Your world stays seed-based. The mod doesn't paste in terrain: it steers the large-scale inputs vanilla already uses (continentalness and erosion), and Minecraft still builds the terrain, caves, rivers, surface and biomes from them. Planned mountain ranges become real vanilla mountains with mountain biomes, and the land between them stays ordinary plains, forests and hills.
 
-| Jar | Minecraft | Java |
-|---|---|---|
-| `betterworldgen-<version>+mc1.21.x.jar` | every 1.21 release: 1.21 – 1.21.11 | 21 |
-| `betterworldgen-<version>+mc26.1.2.jar` | 26.1.2 only | 25 |
-| `betterworldgen-<version>+mc26.2.jar` | 26.2 only | 25 |
-| `betterworldgen-<version>+mc26.3.jar` | 26.3 only | 25 |
-
-These four jars are the only release files. Each one declares exactly the Minecraft versions above, so NeoForge refuses to load it on any other version.
-
-One jar covers all of 1.21.x. The build checks this: compiled against each 1.21 version, the mod's classes are byte-for-byte identical. 26.1, 26.2 and 26.3 each changed Minecraft's density function API itself, so each needs its own jar.
+<table>
+  <tr>
+    <td><img src="docs/images/extreme-peaks.jpg" alt="Jagged snow-covered peaks"></td>
+    <td><img src="docs/images/badlands-canyons.jpg" alt="Badlands canyons cut by water"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/jungle-islands.jpg" alt="Jungle islands with sandbars"></td>
+    <td><img src="docs/images/snowy-range.jpg" alt="A snowy mountain range rising out of a forest"></td>
+  </tr>
+</table>
 
 ## Features
 
 ### World designer
-- **World shape:**
-  - **Endless:** the layout keeps going forever.
-  - **Designed area:** 2k–32k blocks across; normal generation continues outside it.
+- **World shape**
+  - **Endless:** the layout continues forever.
+  - **Designed area:** 1,024 to 65,536 blocks across, with normal generation outside it.
   - **Island map:** the designed area surrounded by endless ocean.
-  - **Classic:** noise adjustments only.
-- **World layout:** world size, number of continents, continent size, ocean between continents (Endless), coastline detail, islands, lakes, and **Reroll Layout** for a new arrangement with the same options.
-- **Mountains:** mountain ranges per continent, range length and width, highlands (plateaus) and hilliness.
-- Designer presets: Pangaea, Continents, Island Map, Island Chains.
+  - **Classic:** no layout plan, only the Advanced noise adjustments.
+- **Layout:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement with the same options.
+- **Mountains:** up to 20 ranges per continent, their length and width, highland plateaus and hilliness.
 
-### Advanced (noise adjustments)
-- **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency, river width
-- **Terrain:** mountain amount, height and size, terrain roughness, erosion, peak ridges
-- **Climate & Biomes:** temperature, humidity/dryness, climate region size
-- A live **world preview** that shows the real biomes and heights for the seed and settings, with zoom
-- Type exact values next to each slider
-- Ocean amount, continent size, mountain amount and mountain size are decided by the layout plan in a designed world, so their sliders are disabled there.
+### Advanced (vanilla noise adjustments)
+- **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency and width.
+- **Terrain:** mountain amount, height and size, roughness, erosion, peak ridges.
+- **Climate & Biomes:** temperature, humidity, climate region size.
 
-### Everywhere
-- Reset, randomize, 15 built-in presets, named presets, and a default preset for new worlds
-- **Share codes** (`BWG2.…`, older `BWG1.` codes still work): copy and paste settings between players
-- `/betterworldgen info` shows a running world's settings and its share code
-- **Dedicated servers:** `config/betterworldgen/server.json` sets the generation of worlds the server creates
-- Per-world settings saved in `level.dat`. Only the Overworld changes; the Nether and End are untouched.
-- Translations: English, German, Spanish, French, Brazilian Portuguese, Russian and Simplified Chinese
+Every Advanced control has an exact **Vanilla** value. A Classic world with everything at Vanilla generates exactly like vanilla.
 
-Open **Create New World**, select the **World** tab, then **World Generation...** below **Bonus Chest**.
+### Preview and tools
+- A live, zoomable map of the real terrain and biomes for your seed. It shows a rough map almost instantly, then fills in detail outward from spawn.
+- Each setting shows a small picture of what its value does, and a gold frame marks settings you've changed.
+- The screen adapts to any window size and GUI scale, down to 320×240.
+- 15 built-in presets, your own named presets, a default preset for new worlds, **Reset** and **Randomize**.
+- **Share codes** (`BWG2.…`) to copy settings between players. Older `BWG1.` codes still work.
+- `/betterworldgen info` shows a running world's settings and its share code.
+- Translations: English, German, Spanish, French, Brazilian Portuguese, Russian and Simplified Chinese.
+
+Settings are saved per world in `level.dat`. Only the Overworld changes; the Nether and End stay vanilla.
+
+## Download
+
+Get the mod from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/better-world-generation/files/all) or from this repository's [Releases](https://github.com/DafiO999/minecraftbetterworldgen/releases). It requires [NeoForge](https://neoforged.net/).
+
+| Jar | Minecraft | Java |
+|---|---|---|
+| `betterworldgen-<version>+mc1.21.x.jar` | 1.21 – 1.21.11 | 21 |
+| `betterworldgen-<version>+mc26.1.2.jar` | 26.1.2 | 25 |
+| `betterworldgen-<version>+mc26.2.jar` | 26.2 | 25 |
+| `betterworldgen-<version>+mc26.3.jar` | 26.3 | 25 |
+
+Each jar declares exactly these Minecraft versions, so NeoForge refuses to load it on any other.
+
+## Usage
+
+1. Open **Create New World**, go to the **World** tab and select **World Generation…** below **Bonus Chest**.
+2. Pick a world shape or a preset, adjust the settings and check the preview.
+3. Select **Done**, then create the world.
+
+The mod works best with vanilla Overworld generation. Other mods or data packs that replace it may conflict, and extreme settings can produce unusual terrain, so check the preview first.
 
 ### Dedicated servers
 
-On first start the server writes `config/betterworldgen/server.json` with a list of every setting and its range. Set `preset` to a built-in preset id (`archipelago`, `alpine`, …) or a share code, and optionally override single values in `settings`. Only newly created worlds use this file. Existing worlds keep the settings saved in their `level.dat`.
+On first start the server writes `config/betterworldgen/server.json`, which lists every setting and its range. Set `preset` to a built-in preset id or a share code, and optionally override single values in `settings`:
+
+```json
+{
+  "preset": "archipelago",
+  "settings": {
+    "river_frequency": 2.0
+  }
+}
+```
+
+Built-in preset ids: `vanilla`, `pangaea`, `continents`, `island_map`, `island_chains`, `supercontinent`, `archipelago`, `alpine`, `great_ranges`, `flatlands`, `desert_world`, `frozen_world`, `lush_world`, `riverlands`, `highlands`.
+
+Only newly created worlds read this file. Existing worlds keep the settings saved in their `level.dat`.
 
 ### Worlds created with 1.0.x
 
-Worlds created with mod version 1.0.x save algorithm version 1 and keep generating new chunks exactly as before, so no seams appear. New worlds use algorithm 2, which fixes the following:
+Worlds created with mod version 1.0.x keep generating new chunks with their original algorithm, so no seams appear. New worlds use the current algorithm, which fixes flattened continentalness, slow chunk generation at low roughness and inland seas from lowered mountains. Minecraft 26.3 removed the noise system the old algorithm depended on, so on 26.3 those worlds switch to the current algorithm and a warning is logged.
 
-- Ocean Amount and Continent Size flattened terrain continentalness (the scaled noise was never seeded).
-- Terrain Roughness below 100% made chunk generation many times slower.
-- Lowering mountains created inland seas, and mountain biomes did not match mountain terrain.
+## Building from source
 
-Minecraft 26.3 replaced the noise system algorithm 1 depended on, so there such worlds continue with algorithm 2 (a warning is logged).
-
-## Development
-
-Requirements: Java 21 and 25 (Gradle downloads missing toolchains). The Gradle wrapper is included.
-
-The shared sources live in `src/`. Every directory in `versions/` is one Minecraft target with its own `gradle.properties` (Minecraft and NeoForge version). Code that differs between versions uses preprocessor blocks:
-
-```java
-//#if MC >= 1.21.5
-//$$ newApiCall();
-//#else
-oldApiCall();
-//#endif
-```
-
-Each build preprocesses a copy of `src/` for its own target. Prefer keeping these blocks inside `compat/Compat.java` and `client/BaseScreen.java`.
+You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper is included.
 
 ```bash
 ./gradlew build
@@ -91,38 +116,55 @@ Each build preprocesses a copy of `src/` for its own target. Prefer keeping thes
 ./gradlew :1.21.1:runClient
 ```
 
-```bash
-./gradlew :26.3:activate
-```
+`build` compiles and tests every Minecraft target and verifies that each shared jar is byte-identical across the versions it claims. `releaseJars` copies the four release jars to `build/release/`.
 
-`build` compiles and tests every target and verifies the shared jars. `releaseJars` copies the released jars to `build/release/`. `activate` rewrites `src/` so your IDE shows that version's code (then reload Gradle).
+### Project layout
 
-`scripts/smoke-test.sh <minecraft-version> [preset-or-share-code]` starts a real dedicated server, generates a world, and prints measurements (land share, heights, biomes, spawn, chunk time).
+- `src/` holds the shared sources. Code that differs between Minecraft versions uses preprocessor blocks, kept mostly in `compat/Compat.java` and `client/BaseScreen.java`:
+
+  ```java
+  //#if MC >= 1.21.5
+  //$$ newApiCall();
+  //#else
+  oldApiCall();
+  //#endif
+  ```
+
+- `versions/<minecraft-version>/gradle.properties` defines one target (Minecraft, NeoForge and Java versions). Each build preprocesses its own copy of `src/`.
+- `./gradlew :<version>:activate` rewrites `src/` for that version so your IDE shows its code; reload Gradle afterwards.
+- `buildSrc/` contains the preprocessor and the shared-jar check.
 
 ### How the designer works
 
-`worldgen/WorldPlan.java` places the planned features from the seed and the options:
-- continents and islands as domain-warped blobs
-- lakes and highlands
-- mountain ranges as bent polylines
+`worldgen/WorldPlan.java` places the planned features from the seed and the options: continents and islands as domain-warped blobs, lakes and highlands, and mountain ranges as bent polylines. For any column it reports how far inland it is and whether it lies on a range spine, in the foothills or in a highland.
 
-For any column it returns how far inland the column is, and whether it lies on a range spine, in the foothill belt or in a highland. `NoiseAxisFunction` uses that to replace the large-scale part of vanilla's continentalness and erosion, keeping some of vanilla's own variation for detail. Outside the ranges erosion stays above vanilla's mountain band, so vanilla does not raise mountains there. Because biomes read the same values, mountain biomes appear on the planned ranges.
+`NoiseAxisFunction` uses that to replace the large-scale part of vanilla's continentalness and erosion, keeping some of vanilla's own variation for detail. Outside the ranges erosion stays above vanilla's mountain band, so vanilla doesn't raise mountains there. Biomes read the same values, so mountain biomes appear on the planned ranges.
+
+### Testing
+
+- `scripts/smoke-test.sh <minecraft-version> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
+- `scripts/design-test.sh <version[,version…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
+- CI runs the build, unit tests, smoke tests and design tests on every push to `main` and every pull request, and attaches the jars to GitHub releases for `v*` tags.
 
 ### Adding a setting
 
-1. Add a constant to `WorldgenSetting` with a new, never reused share `code`.
-2. Add its name and tooltip to `en_us.json` and the other language files (a test checks they match).
-3. Read it in the generation code, usually a transform in `worldgen/NoiseTransforms.java`.
+1. Add a constant to `WorldgenSetting` with a new share `code` that has never been used.
+2. Add its name and tooltip to `en_us.json` and the other language files. A test checks they all match.
+3. Read it in the generation code, usually as a transform in `worldgen/NoiseTransforms.java`.
 
-Saving, presets, share codes, sliders, typed values and randomization all pick it up automatically.
+Saving, presets, share codes, sliders, typed values and randomization pick it up automatically.
 
 ### Adding a Minecraft version
 
 1. Create `versions/<version>/gradle.properties` with `minecraft_version`, `neo_version` and `java_version`.
 2. Run `./gradlew :<version>:compileJava` and fix the differences with `//#if` blocks.
-3. If its classes match an existing jar, set `jar_from=<that version>` and widen that jar's `minecraft_version_range`. `./gradlew check` verifies the claim. Otherwise set `release=true` and give it its own range.
+3. If its classes match an existing jar, set `jar_from=<that version>` and widen that jar's `minecraft_version_range`; `./gradlew check` verifies it. Otherwise set `release=true` and give it its own range.
 4. Run `scripts/smoke-test.sh <version> highlands`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT
+[MIT](LICENSE) © 2026 dafifi

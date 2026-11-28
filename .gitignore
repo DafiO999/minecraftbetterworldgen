@@ -17,3 +17,9 @@ release/**/*.jar
 *.webm
 *.mov
 *.avi
+
+# Local Minecraft run logs from test/dev runs
+versions/*/logs/
+
+# Promo material (videos, screenshots, local-path index) lives outside git
+promo/

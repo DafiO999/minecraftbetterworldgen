@@ -6,6 +6,7 @@
   "mixins": [
 //#if MC >= 26.3
     "DensityCompilerMixin",
+    "DensityCompilerStateMixin",
     "NoiseRouterMixin",
 //#else
     "HolderHolderMixin",

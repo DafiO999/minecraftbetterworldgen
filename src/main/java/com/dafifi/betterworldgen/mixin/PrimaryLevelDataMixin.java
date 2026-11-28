@@ -40,7 +40,7 @@ public abstract class PrimaryLevelDataMixin implements WorldgenConfigHolder {
     @Inject(method = "parse", at = @At("RETURN"))
     //#if MC >= 26.1
     //$$ private static <T> void betterworldgen$readConfig(Dynamic<T> root, LevelSettings settings,
-    //$$     PrimaryLevelData.SpecialWorldProperty property, Lifecycle lifecycle, CallbackInfoReturnable<PrimaryLevelData> cir) {
+        //$$ PrimaryLevelData.SpecialWorldProperty property, Lifecycle lifecycle, CallbackInfoReturnable<PrimaryLevelData> cir) {
     //#else
     private static <T> void betterworldgen$readConfig(Dynamic<T> root, LevelSettings settings,
         PrimaryLevelData.SpecialWorldProperty property, WorldOptions options, Lifecycle lifecycle,

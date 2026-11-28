@@ -2,6 +2,22 @@ package com.dafifi.betterworldgen;
 
 public enum BuiltInPreset {
     VANILLA("vanilla", GenerationConfig.VANILLA),
+    // World designer layouts: the world is generated from a planned arrangement of land and mountain ranges.
+    PANGAEA("pangaea", design(WorldgenSetting.SHAPE_AREA)
+        .with(WorldgenSetting.WORLD_SIZE, 12288).with(WorldgenSetting.CONTINENT_COUNT, 1).with(WorldgenSetting.CONTINENT_RADIUS, 4500)
+        .with(WorldgenSetting.MOUNTAIN_RANGES, 4).with(WorldgenSetting.RANGE_LENGTH, 3500).with(WorldgenSetting.LAKES, 0.5)
+        .with(WorldgenSetting.ISLANDS, 0.15)),
+    CONTINENTS("continents", design(WorldgenSetting.SHAPE_AREA)
+        .with(WorldgenSetting.WORLD_SIZE, 16384).with(WorldgenSetting.CONTINENT_COUNT, 5).with(WorldgenSetting.CONTINENT_RADIUS, 2200)
+        .with(WorldgenSetting.MOUNTAIN_RANGES, 2).with(WorldgenSetting.RANGE_LENGTH, 2200)),
+    ISLAND_MAP("island_map", design(WorldgenSetting.SHAPE_ISLAND_MAP)
+        .with(WorldgenSetting.WORLD_SIZE, 6144).with(WorldgenSetting.CONTINENT_COUNT, 1).with(WorldgenSetting.CONTINENT_RADIUS, 2000)
+        .with(WorldgenSetting.MOUNTAIN_RANGES, 1).with(WorldgenSetting.ISLANDS, 0.6).with(WorldgenSetting.COASTLINE, 0.7)),
+    ISLAND_CHAINS("island_chains", design(WorldgenSetting.SHAPE_ENDLESS)
+        .with(WorldgenSetting.CONTINENT_RADIUS, 450).with(WorldgenSetting.OCEAN_GAP, 700).with(WorldgenSetting.ISLANDS, 0.8)
+        .with(WorldgenSetting.MOUNTAIN_RANGES, 1).with(WorldgenSetting.RANGE_LENGTH, 500).with(WorldgenSetting.RANGE_WIDTH, 200)
+        .with(WorldgenSetting.LAKES, 0.0).with(WorldgenSetting.COASTLINE, 0.8)),
+    // Classic: direct adjustments of vanilla's noise.
     SUPERCONTINENT("supercontinent", GenerationConfig.VANILLA
         .with(WorldgenSetting.OCEAN_AMOUNT, 0.35).with(WorldgenSetting.CONTINENT_SIZE, 2.5)),
     ARCHIPELAGO("archipelago", GenerationConfig.VANILLA
@@ -24,6 +40,10 @@ public enum BuiltInPreset {
     HIGHLANDS("highlands", GenerationConfig.VANILLA
         .with(WorldgenSetting.EROSION, -0.6).with(WorldgenSetting.PEAKS, 1.6).with(WorldgenSetting.OCEAN_AMOUNT, 0.7)
         .with(WorldgenSetting.TERRAIN_ROUGHNESS, 1.2));
+
+    private static GenerationConfig design(int shape) {
+        return GenerationConfig.VANILLA.with(WorldgenSetting.WORLD_SHAPE, shape);
+    }
 
     private final String id;
     private final GenerationConfig config;

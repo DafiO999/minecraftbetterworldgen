@@ -1,3 +1,26 @@
+# 1.3.0
+
+## World Generation screen
+- New layout that adapts to the window and GUI scale: the world preview is always shown and resizes with the space, the settings list scrolls when it does not fit, and tabs and buttons switch to icons when their labels do not fit. Down to the 320×240 that the largest GUI scales give.
+- Every setting has a small picture of what its value does to the world, such as a small, medium or tall mountain for Mountain Height or more and wider rivers. A gold frame marks settings changed from their default.
+- World Shape is chosen with one button per shape. The mouse wheel zooms the preview.
+- Much faster screen: the preview map and icons are drawn as textures instead of thousands of rectangles (on Minecraft 26.3 the screen went from about 11 to full frame rate), and the preview fills in from the center outwards: a rough map within a fraction of a second, then the detailed map spreading from spawn, instead of a progress bar.
+- World generation is unchanged from 1.2.0: the same seed and settings give the same world.
+
+# 1.2.0
+
+## World designer
+- Design a world's layout before generating it. Choose the world shape (Endless, Designed Area with normal generation outside, or Island Map surrounded by ocean), the world size, and the number and size of continents. Coastline detail, islands, lakes, mountain ranges (count, length, width), highlands and hilliness are also options.
+- The live preview shows the planned world, outlines the designed area and zooms to fit it. Reroll Layout picks a new arrangement with the same options.
+- The plan steers vanilla's own terrain inputs instead of overriding terrain. Planned ranges become real mountains with mountain biomes, while the land between them stays plains, forests and hills, so more mountain ranges no longer turns the whole world into mountains.
+- New presets: Pangaea, Continents, Island Map, Island Chains.
+- Much wider option ranges: worlds up to 65,536 blocks, up to 32 continents of 100–16,000 blocks, up to 20 mountain ranges per continent, three times as many islands, lakes and highlands. Advanced sliders reach 300–600 % (or ±2 for biases). Mountains at 300 % height still stay below the build limit.
+- The existing sliders move to Advanced tabs. Ocean amount, continent size, mountain amount and mountain size are decided by the plan in designed worlds.
+- Share codes are now `BWG2.` codes (block distances need more room); `BWG1.` codes still work.
+
+## Release files
+- Exactly four jars: `1.21.x` (every 1.21 release, 1.21 – 1.21.11), `26.1.2`, `26.2` and `26.3`. Each one only loads on the Minecraft versions it was verified for; the 26.2 and 26.3 jars no longer claim future 26.2.x / 26.3.x hotfixes.
+
 # 1.1.0
 
 ## New versions

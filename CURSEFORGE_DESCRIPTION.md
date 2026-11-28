@@ -1,68 +1,33 @@
 # Better World Generation
 
-Shape the character of your Minecraft worlds directly from the **Create World** screen.
+Design your Overworld right from the **Create New World** screen. Plan continents, islands and mountain ranges, or fine-tune vanilla's terrain and climate, and see a live map of the result before you generate. Your world stays seed-based: Minecraft still builds the terrain, caves and biomes.
 
-Better World Generation expands vanilla world creation with simple sliders for oceans, continents, mountains, terrain, and climate. It does not replace Minecraft's procedural generator or create fixed maps. Your world remains completely seed-based—your settings only influence what kinds of terrain and biomes are more likely to appear.
+## World Designer
+- **World Shape:** endless continents, a **Designed Area** up to 65,536 blocks across with normal terrain beyond it, or an **Island Map** surrounded by ocean.
+- **Layout:** number and size of continents, ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement.
+- **Mountains:** number of ranges, their length and width, highland plateaus and hilliness.
 
-Leave every slider at **Vanilla** and world generation remains unchanged.
+## Advanced Sliders
+Choose the **Classic** shape to adjust vanilla's generation directly. At **Vanilla**, every slider leaves generation unchanged.
+- **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency and width.
+- **Terrain:** mountain amount, height and size, roughness, erosion, peak ridges.
+- **Climate & Biomes:** temperature, humidity, climate region size.
 
-## Land & Water
-
-- **Ocean Amount** — create land-heavy worlds or worlds dominated by water.
-- **Continent Size** — choose between small scattered landmasses and broad continents.
-- **Ocean Depth** — make ocean floors generally shallower or deeper.
-- **Beach Width** — wider or narrower sandy shores.
-- **River Frequency** and **River Width** — more, fewer, wider or narrower rivers and valleys.
-
-## Terrain
-
-- **Mountain Amount** — control how frequently mountainous regions appear.
-- **Mountain Height** — adjust the typical height of mountain ranges.
-- **Mountain Size** — change the horizontal scale of mountain regions.
-- **Terrain Roughness** — produce smoother terrain or more rugged, cliff-heavy landscapes.
-- **Erosion** — broad plains and swamps, or highlands and plateaus.
-- **Peak Ridges** — more or fewer jagged peak ridges.
-
-## Climate & Biomes
-
-- **Temperature** — bias biome placement toward colder or hotter climates.
-- **Humidity / Dryness** — favor wet, lush regions or dry biomes.
-- **Climate Region Size** — control how large climate and biome regions tend to be.
-
-## Presets and Tools
-
-- Reset every option to Vanilla at any time.
-- Randomize all generation settings for a surprise world.
-- Save and load your own named presets.
-- Set any saved preset as the automatic default for newly opened Create World screens.
-- Type exact values next to each slider.
-- Choose from built-in presets including **Supercontinent**, **Archipelago**, **Alpine World**, **Great Ranges**, **Flatlands**, **Desert World**, **Frozen World**, **Lush World**, **Riverlands**, and **Highlands**.
-- Preview sampled terrain heights and biomes for your seed and settings on a zoomable map.
-- Share your settings with a short code (Copy Code / Paste Code).
-
-## Servers
-
-- Dedicated servers choose the generation of new worlds in `config/betterworldgen/server.json` (a preset name or share code, plus optional single values).
-- `/betterworldgen info` shows a world's settings and its share code.
-
-## Versions
-
-Use the shared JAR for Minecraft 1.21–1.21.11 or the separate JAR for 26.1.2, 26.2, or 26.3. All files require NeoForge.
-
-On Minecraft versions through 26.2, worlds created with Better World Generation 1.0.x keep their legacy generator. On 26.3, new chunks use the updated generator and may form seams along existing terrain.
-
-## Per-World Generation
-
-Every world stores its own Better World Generation settings. This allows different saves in the same installation to use completely different terrain styles.
-
-The changes apply only to the **Overworld**. The Nether and End remain untouched, and the terrain controls are designed to preserve vanilla caves and aquifers.
+## Preview and Tools
+- Live, zoomable preview of the real terrain and biomes for your seed. It fills in from spawn outward as you change settings.
+- Every setting shows a small picture of its effect, and the screen fits any window size and GUI scale.
+- 15 built-in presets, your own saved presets, a default preset for new worlds, **Reset** and **Randomize**.
+- Share settings with codes. `/betterworldgen info` shows a world's settings.
+- Dedicated servers can set generation for new worlds in `config/betterworldgen/server.json`.
 
 ## How to Use
+1. Select **Create New World → World → World Generation…**
+2. Pick a world shape or preset, adjust the settings and check the preview.
+3. Select **Done**, then create the world.
 
-1. Select **Create New World**.
-2. Open the **World** tab.
-3. Select **World Generation...** beneath the Bonus Chest option.
-4. Adjust the sliders or select a preset.
-5. Create the world normally.
+Each world keeps its own settings. Only the Overworld changes; the Nether and End stay vanilla.
 
-If the preview is hidden, widen the game window or lower Minecraft’s GUI Scale.
+**Requires NeoForge.** One JAR covers Minecraft 1.21–1.21.11, with separate JARs for 26.1.2, 26.2 and 26.3.
+
+## Important
+Works best with vanilla Overworld generation. Other mods or data packs that change it may conflict, and extreme settings can produce unusual terrain, so check the preview first.

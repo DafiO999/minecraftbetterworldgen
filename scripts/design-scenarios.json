@@ -1,0 +1,12 @@
+[
+  {"name": "classic-vanilla", "preset": "vanilla"},
+  {"name": "map-3-continents", "settings": {"world_shape": 3, "world_size": 6144, "continent_count": 3, "continent_radius": 900, "islands": 0, "lakes": 0, "mountain_ranges": 2}},
+  {"name": "map-5-continents", "settings": {"world_shape": 3, "world_size": 8192, "continent_count": 5, "continent_radius": 800, "islands": 0, "lakes": 0, "mountain_ranges": 2}},
+  {"name": "map-1-continent-0-ranges", "settings": {"world_shape": 3, "world_size": 6144, "continent_count": 1, "continent_radius": 2000, "islands": 0, "mountain_ranges": 0}},
+  {"name": "map-1-continent-2-ranges", "settings": {"world_shape": 3, "world_size": 6144, "continent_count": 1, "continent_radius": 2000, "islands": 0, "mountain_ranges": 2}},
+  {"name": "map-1-continent-6-ranges", "settings": {"world_shape": 3, "world_size": 6144, "continent_count": 1, "continent_radius": 2000, "islands": 0, "mountain_ranges": 6}},
+  {"name": "preset-pangaea", "preset": "pangaea"},
+  {"name": "preset-continents", "preset": "continents"},
+  {"name": "preset-island-map", "preset": "island_map"},
+  {"name": "preset-island-chains", "preset": "island_chains"}
+]

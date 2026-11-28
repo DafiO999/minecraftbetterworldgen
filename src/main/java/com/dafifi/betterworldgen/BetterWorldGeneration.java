@@ -24,6 +24,9 @@ public final class BetterWorldGeneration {
         if (Boolean.getBoolean("betterworldgen.selftest") && !Compat.isDedicatedServer()) {
             com.dafifi.betterworldgen.client.ClientSelfTest.register();
         }
+        if (System.getProperty("betterworldgen.showcase", "").length() > 0 && !Compat.isDedicatedServer()) {
+            com.dafifi.betterworldgen.client.ClientShowcase.register();
+        }
     }
 
     private void onServerAboutToStart(ServerAboutToStartEvent event) {

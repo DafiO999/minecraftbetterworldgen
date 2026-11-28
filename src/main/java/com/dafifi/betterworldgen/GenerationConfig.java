@@ -23,15 +23,24 @@ public final class GenerationConfig {
     private final double[] values;
     private final int algorithm;
     private final boolean vanilla;
+    private final boolean designed;
     private final boolean landShapeVanilla;
     private final boolean mountainsVanilla;
     private final boolean weirdnessVanilla;
     private final int hash;
 
     private GenerationConfig(double[] values, int algorithm) {
+        this.designed = Math.round(values[WorldgenSetting.WORLD_SHAPE.ordinal()]) != WorldgenSetting.SHAPE_CLASSIC;
+        if (this.designed) {
+            // The designer decides where land and mountains go, so the noise sliders it replaces stay at Vanilla.
+            for (WorldgenSetting setting : WorldgenSetting.all()) {
+                if (setting.isReplacedByDesigner()) values[setting.ordinal()] = setting.vanilla();
+            }
+        }
         this.values = values;
         this.algorithm = algorithm;
-        this.vanilla = allVanilla(values, WorldgenSetting.all().toArray(WorldgenSetting[]::new));
+        this.vanilla = !this.designed && allVanilla(values, WorldgenSetting.all().stream()
+            .filter(setting -> !setting.isDesigner()).toArray(WorldgenSetting[]::new));
         this.landShapeVanilla = allVanilla(values, WorldgenSetting.OCEAN_AMOUNT, WorldgenSetting.CONTINENT_SIZE);
         this.mountainsVanilla = allVanilla(values, WorldgenSetting.MOUNTAIN_AMOUNT, WorldgenSetting.MOUNTAIN_HEIGHT,
             WorldgenSetting.MOUNTAIN_SIZE);
@@ -90,6 +99,9 @@ public final class GenerationConfig {
 
     /** True when every value is Vanilla, in which case every hook returns vanilla's own result. */
     public boolean isVanilla() { return this.vanilla; }
+    /** Whether the world designer is used (a world shape other than Classic is chosen). */
+    public boolean isDesigned() { return this.designed; }
+    public int worldShape() { return (int) Math.round(this.get(WorldgenSetting.WORLD_SHAPE)); }
     public boolean isLandShapeVanilla() { return this.landShapeVanilla; }
     public boolean areMountainsVanilla() { return this.mountainsVanilla; }
     public boolean isWeirdnessVanilla() { return this.weirdnessVanilla; }
@@ -130,6 +142,7 @@ public final class GenerationConfig {
         if (this.vanilla) return "Vanilla";
         StringJoiner joiner = new StringJoiner(", ");
         for (WorldgenSetting setting : WorldgenSetting.all()) {
+            if (setting.isDesigner() && !this.designed) continue;
             if (!this.isVanilla(setting)) joiner.add(setting.id() + "=" + setting.formatDisplay(this.get(setting)));
         }
         return joiner + String.format(Locale.ROOT, " (algorithm %d)", this.algorithm);

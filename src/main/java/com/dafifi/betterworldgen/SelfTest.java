@@ -1,6 +1,14 @@
 package com.dafifi.betterworldgen;
 
 import com.dafifi.betterworldgen.compat.Compat;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -13,13 +21,19 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
+import com.dafifi.betterworldgen.worldgen.PreviewSampler;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /**
  * Development check, enabled with {@code -Dbetterworldgen.selftest=true}: forces every mixin to apply, measures the
- * generated Overworld (land share, heights, biomes, spawn, chunk generation speed), logs one {@code BWG-SELFTEST}
- * line per value and stops the server. Used by the automated per-version smoke tests.
+ * generated Overworld (land share, heights, landmasses, biomes, spawn, chunk speed), logs {@code BWG-SELFTEST} lines and
+ * stops the server.
+ *
+ * <p>If {@code config/betterworldgen/selftest.json} lists scenarios ({@code [{"name":..., "preset":..., "settings":{...}}]}),
+ * each one is measured too, through its own noise router built in memory exactly like the world preview does. That checks
+ * many layouts in one server start. Used by scripts/smoke-test.sh and scripts/design-test.sh.
  */
 public final class SelfTest {
     private static final int GRID = 48;
@@ -33,57 +47,188 @@ public final class SelfTest {
             log("mixins", "applied");
             ServerLevel level = server.overworld();
             ChunkGenerator generator = level.getChunkSource().getGenerator();
-            RandomState randomState = level.getChunkSource().randomState();
-            Climate.Sampler climate = Compat.climateSampler(randomState);
-            log("config", WorldgenRuntime.active().config().summary());
+            GenerationConfig config = WorldgenRuntime.active().config();
+            log("config", config.summary());
             log("hooks", Boolean.toString(WorldgenRuntime.overworldHooksApplied()));
-
-            int land = 0;
-            double sum = 0;
-            double squares = 0;
-            Map<String, Integer> biomes = new HashMap<>();
-            for (int gx = 0; gx < GRID; gx++) {
-                for (int gz = 0; gz < GRID; gz++) {
-                    int x = (gx - GRID / 2) * SPACING;
-                    int z = (gz - GRID / 2) * SPACING;
-                    int height = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
-                    if (height >= 63) land++;
-                    sum += height;
-                    squares += (double) height * height;
-                    Holder<Biome> biome = Compat.biomeAt(generator.getBiomeSource(), QuartPos.fromBlock(x),
-                        QuartPos.fromBlock(Math.max(height, 63)), QuartPos.fromBlock(z), climate);
-                    biomes.merge(Compat.biomeName(biome), 1, Integer::sum);
-                }
-            }
-            int samples = GRID * GRID;
-            double mean = sum / samples;
-            log("land_fraction", String.format(Locale.ROOT, "%.3f", land / (double) samples));
-            log("height_mean", String.format(Locale.ROOT, "%.1f", mean));
-            log("height_stddev", String.format(Locale.ROOT, "%.1f", Math.sqrt(Math.max(0, squares / samples - mean * mean))));
-            StringBuilder top = new StringBuilder();
-            biomes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(10)
-                .forEach(entry -> top.append(entry.getKey()).append('=').append(entry.getValue()).append(' '));
-            log("biomes", top.toString().trim());
+            ColumnSource world = worldColumns(level, generator);
+            log("world", measure(world, config));
+            checkPreviewMatchesWorld(server, generator, world, config);
 
             BlockPos spawn = Compat.spawnPos(level);
-            int spawnHeight = generator.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
+            int spawnHeight = generator.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, level,
+                level.getChunkSource().randomState());
             log("spawn", spawn.getX() + "," + spawn.getZ() + " floor=" + spawnHeight + (spawnHeight >= 62 ? " land" : " water"));
 
             long start = System.nanoTime();
-            int chunks = 0;
             for (int cx = 40; cx < 42; cx++) {
-                for (int cz = 40; cz < 42; cz++) {
-                    level.getChunk(cx, cz);
-                    chunks++;
-                }
+                for (int cz = 40; cz < 42; cz++) level.getChunk(cx, cz);
             }
-            log("chunk_ms", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e6 / chunks));
+            log("chunk_ms", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e6 / 4));
+
+            runScenarios(server, level, generator);
             log("result", "ok");
         } catch (Throwable throwable) {
             BetterWorldGeneration.LOGGER.error("BWG-SELFTEST result=failed", throwable);
         } finally {
             server.halt(false);
         }
+    }
+
+    private static void runScenarios(MinecraftServer server, ServerLevel level, ChunkGenerator generator) throws Exception {
+        Path file = ServerSettings.file().resolveSibling("selftest.json");
+        if (!Files.isRegularFile(file) || !(generator instanceof NoiseBasedChunkGenerator noise)) return;
+        JsonArray scenarios = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonArray();
+        long seed = Compat.seed(server);
+        for (JsonElement element : scenarios) {
+            JsonObject scenario = element.getAsJsonObject();
+            String name = scenario.get("name").getAsString();
+            GenerationConfig config = ServerSettings.parse(scenario);
+            long start = System.nanoTime();
+            // Measured through the preview's own sampler: what a player would see on the Create World map.
+            PreviewSampler sampler = PreviewSampler.create(noise, server.registryAccess(), config, seed);
+            String result = measure((x, z) -> sampler.column(x, z), config);
+            log("scenario " + name, result + String.format(Locale.ROOT, " ms=%d", (System.nanoTime() - start) / 1_000_000));
+        }
+    }
+
+    @FunctionalInterface
+    private interface ColumnSource {
+        PreviewSampler.Column column(int x, int z);
+    }
+
+    /** Columns of the running world, from its own generator and noise router. */
+    private static ColumnSource worldColumns(ServerLevel level, ChunkGenerator generator) {
+        RandomState randomState = level.getChunkSource().randomState();
+        Climate.Sampler climate = Compat.climateSampler(randomState);
+        return (x, z) -> {
+            int height = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
+            Holder<Biome> biome = Compat.biomeAt(generator.getBiomeSource(), QuartPos.fromBlock(x),
+                QuartPos.fromBlock(Math.max(height, generator.getSeaLevel())), QuartPos.fromBlock(z), climate);
+            return new PreviewSampler.Column(height, Compat.biomeName(biome));
+        };
+    }
+
+    /**
+     * The Create World preview must show the world that is then generated. Samples the preview's sampler for this
+     * world's seed and settings on another thread (like the preview does) and compares it column by column.
+     */
+    private static void checkPreviewMatchesWorld(MinecraftServer server, ChunkGenerator generator, ColumnSource world,
+        GenerationConfig config) throws Exception {
+        int spacing = spacing(config);
+        int n = GRID / 2;
+        PreviewSampler.Column[] preview = new PreviewSampler.Column[n * n];
+        // In the Create World screen no world is running, so anything that falls back to the running world's settings
+        // sees Vanilla. Reproduce that while the preview is built and sampled, on other threads like the real preview.
+        WorldgenRuntime.State running = WorldgenRuntime.active();
+        WorldgenRuntime.activate(GenerationConfig.VANILLA, 0L);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            PreviewSampler sampler = pool.submit(() -> PreviewSampler.create(generator, server.registryAccess(), config,
+                running.seed())).get();
+            if (sampler == null) {
+                log("preview_match", "unavailable");
+                return;
+            }
+            java.util.List<java.util.concurrent.Future<?>> rows = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                int row = i;
+                rows.add(pool.submit(() -> {
+                    for (int j = 0; j < n; j++) {
+                        preview[row * n + j] = sampler.column((row * 2 - GRID / 2) * spacing, (j * 2 - GRID / 2) * spacing);
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<?> future : rows) future.get();
+        } finally {
+            pool.shutdown();
+            WorldgenRuntime.activate(running.config(), running.seed());
+            WorldgenRuntime.markOverworldHooksApplied();
+        }
+        int heightMismatches = 0;
+        int biomeMismatches = 0;
+        String example = "";
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                int x = (i * 2 - GRID / 2) * spacing;
+                int z = (j * 2 - GRID / 2) * spacing;
+                PreviewSampler.Column actual = world.column(x, z);
+                PreviewSampler.Column shown = preview[i * n + j];
+                boolean height = shown.height() != actual.height();
+                boolean biome = !shown.biome().equals(actual.biome());
+                if (height) heightMismatches++;
+                if (biome) biomeMismatches++;
+                if (example.isEmpty() && (height || biome)) {
+                    example = String.format(Locale.ROOT, " first=%d,%d preview=%d/%s world=%d/%s", x, z, shown.height(),
+                        shown.biome(), actual.height(), actual.biome());
+                }
+            }
+        }
+        log("preview_match", String.format(Locale.ROOT, "%s columns=%d height_mismatches=%d biome_mismatches=%d%s",
+            heightMismatches == 0 && biomeMismatches == 0 ? "ok" : "MISMATCH", n * n, heightMismatches, biomeMismatches, example));
+    }
+
+    private static int spacing(GenerationConfig config) {
+        return config.isDesigned() && config.worldShape() != WorldgenSetting.SHAPE_ENDLESS
+            ? (int) Math.ceil(config.get(WorldgenSetting.WORLD_SIZE) * 1.1 / GRID) : SPACING;
+    }
+
+    /** Samples a grid of columns: land share, mean height, share of land above Y=120, landmass count and top biomes. */
+    private static String measure(ColumnSource source, GenerationConfig config) {
+        // Designed areas are measured across the whole area; otherwise a fixed 4.6k-block window.
+        int spacing = spacing(config);
+        boolean[][] landGrid = new boolean[GRID][GRID];
+        int land = 0;
+        int mountains = 0;
+        double sum = 0;
+        Map<String, Integer> biomes = new HashMap<>();
+        for (int gx = 0; gx < GRID; gx++) {
+            for (int gz = 0; gz < GRID; gz++) {
+                int x = (gx - GRID / 2) * spacing;
+                int z = (gz - GRID / 2) * spacing;
+                PreviewSampler.Column column = source.column(x, z);
+                int height = column.height();
+                String name = column.biome();
+                boolean isLand = height >= 63 || name.contains("river");
+                if (isLand) land++;
+                if (height >= 120) mountains++;
+                landGrid[gx][gz] = isLand;
+                sum += height;
+                biomes.merge(name.substring(name.indexOf(':') + 1), 1, Integer::sum);
+            }
+        }
+        StringBuilder top = new StringBuilder();
+        biomes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4)
+            .forEach(entry -> top.append(entry.getKey()).append(':').append(entry.getValue()).append(','));
+        return String.format(Locale.ROOT, "land=%.3f mean=%.1f mountains=%.3f landmasses=%d grid=%d biomes=%s",
+            land / (double) (GRID * GRID), sum / (GRID * GRID), mountains / (double) Math.max(1, land),
+            landmasses(landGrid, 4), spacing, top);
+    }
+
+    /** Separate land regions of at least {@code minimum} grid cells (4-connected). */
+    private static int landmasses(boolean[][] land, int minimum) {
+        int n = land.length;
+        boolean[][] seen = new boolean[n][n];
+        int count = 0;
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                if (!land[i][j] || seen[i][j]) continue;
+                int size = 0;
+                seen[i][j] = true;
+                queue.add(new int[] {i, j});
+                while (!queue.isEmpty()) {
+                    int[] p = queue.poll();
+                    size++;
+                    for (int[] q : new int[][] {{p[0] + 1, p[1]}, {p[0] - 1, p[1]}, {p[0], p[1] + 1}, {p[0], p[1] - 1}}) {
+                        if (q[0] < 0 || q[1] < 0 || q[0] >= n || q[1] >= n || seen[q[0]][q[1]] || !land[q[0]][q[1]]) continue;
+                        seen[q[0]][q[1]] = true;
+                        queue.add(q);
+                    }
+                }
+                if (size >= minimum) count++;
+            }
+        }
+        return count;
     }
 
     private static void log(String key, String value) {

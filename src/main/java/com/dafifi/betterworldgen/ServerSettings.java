@@ -45,7 +45,7 @@ public final class ServerSettings {
         }
     }
 
-    static GenerationConfig parse(JsonObject root) {
+    public static GenerationConfig parse(JsonObject root) {
         GenerationConfig config = GenerationConfig.VANILLA;
         if (root.has("preset") && root.get("preset").isJsonPrimitive()) {
             String preset = root.get("preset").getAsString();
@@ -71,6 +71,7 @@ public final class ServerSettings {
         help.add("Generation settings for worlds this dedicated server creates. Existing worlds keep the settings in their level.dat.");
         help.add("'preset' is a built-in preset id or a share code (BWG1....) copied from the in-game Saved Presets screen.");
         help.add("Values in 'settings' override the preset. Remove a value to keep the preset's value.");
+        help.add("world_shape: 0 = Classic (noise adjustments only), 1 = Endless, 2 = Designed area (vanilla outside), 3 = Island map (ocean outside).");
         StringBuilder presets = new StringBuilder("Built-in presets:");
         for (BuiltInPreset preset : BuiltInPreset.values()) presets.append(' ').append(preset.id());
         help.add(presets.toString());

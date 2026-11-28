@@ -1,0 +1,4 @@
+f0e5f482db353d685726910a91aaade80cd16f1cda19f0f75d337f7dc8e35f1f  betterworldgen-1.2.0+mc1.21.x.jar
+8de8dba0112441d9e73bf27804dfc4ad84ae49c70aa2f7cde15ad98b7fcd164a  betterworldgen-1.2.0+mc26.1.2.jar
+f42fac4197b3ba200db747364446403fdf73b7490557d9f1710dc97b0e109bd8  betterworldgen-1.2.0+mc26.2.jar
+5a443143e910e94a41a78c7abf3d7cae14080d86c85bb18a800c0eb8b5e1baf4  betterworldgen-1.2.0+mc26.3.jar

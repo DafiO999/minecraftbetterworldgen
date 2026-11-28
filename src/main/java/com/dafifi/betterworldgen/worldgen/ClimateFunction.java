@@ -15,48 +15,56 @@
 
 //$$ /**
  //$$ * Minecraft 26.3+: biome-only adjustments applied to the inputs of the climate sampler (temperature, humidity and the
- //$$ * beach band of continentalness). A record, so the compiler's sampler cache recognises equal wrappers.
+ //$$ * beach band of continentalness). The settings are read when the wrapper is compiled, which always happens with the
+ //$$ * owning world's settings installed (see DensityCompilerStateMixin), so the wrapper itself carries none. A record, so
+ //$$ * the compiler's sampler cache recognises equal wrappers.
  //$$ */
-//$$ public record ClimateFunction(Kind kind, DensityFunction input, GenerationConfig config) implements DensityFunction {
+//$$ public record ClimateFunction(Kind kind, DensityFunction input) implements DensityFunction {
     //$$ public enum Kind { TEMPERATURE, HUMIDITY, BEACH }
 
-    //$$ /** Wraps a climate input for the active settings, or returns it unchanged. */
     //$$ public static DensityFunction wrap(Kind kind, DensityFunction input) {
-        //$$ GenerationConfig config = WorldgenRuntime.active().config();
-        //$$ boolean changed = switch (kind) {
+        //$$ return new ClimateFunction(kind, input);
+    //$$ }
+
+    //$$ private static GenerationConfig config() {
+        //$$ return WorldgenRuntime.active().config();
+    //$$ }
+
+    //$$ private boolean changes(GenerationConfig config) {
+        //$$ return switch (this.kind) {
             //$$ case TEMPERATURE -> !config.isVanilla(WorldgenSetting.TEMPERATURE) || !config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE);
             //$$ case HUMIDITY -> !config.isVanilla(WorldgenSetting.HUMIDITY) || !config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE);
             //$$ case BEACH -> !config.isVanilla(WorldgenSetting.BEACH_WIDTH);
         //$$ };
-        //$$ return changed ? new ClimateFunction(kind, input, config) : input;
     //$$ }
 
-    //$$ float transform(float value) {
-        //$$ return (float) switch (this.kind) {
-            //$$ case TEMPERATURE -> value + this.config.temperature() * 0.65;
-            //$$ case HUMIDITY -> value + this.config.humidity() * 0.65;
-            //$$ case BEACH -> NoiseTransforms.beachContinentalness(value, this.config);
+    //$$ static float transform(Kind kind, GenerationConfig config, float value) {
+        //$$ return (float) switch (kind) {
+            //$$ case TEMPERATURE -> value + config.temperature() * 0.65;
+            //$$ case HUMIDITY -> value + config.humidity() * 0.65;
+            //$$ case BEACH -> NoiseTransforms.beachContinentalness(value, config);
         //$$ };
-    //$$ }
-
-    //$$ double coordinateScale() {
-        //$$ return this.kind == Kind.BEACH ? 1.0 : this.config.climateRegionSize();
     //$$ }
 
     //$$ @Override
     //$$ public DensitySampler compileSampler(CompileContext context) {
-        //$$ return new Sampler(this, this.input.compileSampler(context));
+        //$$ GenerationConfig config = config();
+        //$$ DensitySampler input = this.input.compileSampler(context);
+        //$$ if (!this.changes(config)) return input;
+        //$$ double scale = this.kind == Kind.BEACH ? 1.0 : config.climateRegionSize();
+        //$$ return new Sampler(this.kind, config, scale, input);
     //$$ }
 
     //$$ @Override
     //$$ public DensityFunction rewriteChildren(DfRewriteRule rule) {
         //$$ DensityFunction rewritten = rule.rewrite(this.input);
-        //$$ return rewritten == this.input ? this : new ClimateFunction(this.kind, rewritten, this.config);
+        //$$ return rewritten == this.input ? this : new ClimateFunction(this.kind, rewritten);
     //$$ }
 
     //$$ @Override
     //$$ public Interval range() {
-        //$$ return Interval.mapMonotonic(this.input.range(), this::transform);
+        //$$ GenerationConfig config = config();
+        //$$ return Interval.mapMonotonic(this.input.range(), value -> transform(this.kind, config, value));
     //$$ }
 
     //$$ @Override
@@ -69,24 +77,23 @@
         //$$ return this.input.codec();
     //$$ }
 
-    //$$ private record Sampler(ClimateFunction function, DensitySampler input) implements DensitySampler {
+    //$$ private record Sampler(Kind kind, GenerationConfig config, double scale, DensitySampler input) implements DensitySampler {
         //$$ @Override
         //$$ public float sampleValue(SamplerContext context, int blockX, int blockY, int blockZ) {
-            //$$ double scale = this.function.coordinateScale();
-            //$$ float value = scale == 1.0 ? this.input.sampleValue(context, blockX, blockY, blockZ)
-                //$$ : this.input.sampleValue(context, NoiseTransforms.scaledCoordinate(blockX, scale), blockY,
-                    //$$ NoiseTransforms.scaledCoordinate(blockZ, scale));
-            //$$ return this.function.transform(value);
+            //$$ float value = this.scale == 1.0 ? this.input.sampleValue(context, blockX, blockY, blockZ)
+                //$$ : this.input.sampleValue(context, NoiseTransforms.scaledCoordinate(blockX, this.scale), blockY,
+                    //$$ NoiseTransforms.scaledCoordinate(blockZ, this.scale));
+            //$$ return transform(this.kind, this.config, value);
         //$$ }
 
         //$$ @Override
         //$$ public void sampleVolume(SamplerContext context, DensityBuffer outputBuffer, DensityVolume volume) {
-            //$$ if (this.function.coordinateScale() != 1.0) {
+            //$$ if (this.scale != 1.0) {
                 //$$ DensitySampler.sampleVolumeNaive(context, outputBuffer, volume, this);
                 //$$ return;
             //$$ }
             //$$ this.input.sampleVolume(context, outputBuffer, volume);
-            //$$ for (int i = 0; i < outputBuffer.size(); i++) outputBuffer.set(i, this.function.transform(outputBuffer.get(i)));
+            //$$ for (int i = 0; i < outputBuffer.size(); i++) outputBuffer.set(i, transform(this.kind, this.config, outputBuffer.get(i)));
         //$$ }
     //$$ }
 //$$ }

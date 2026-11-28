@@ -1,6 +1,7 @@
 package com.dafifi.betterworldgen.worldgen;
 
 import com.dafifi.betterworldgen.GenerationConfig;
+import com.dafifi.betterworldgen.WorldgenRuntime;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import net.minecraft.util.Mth;
 //#if MC < 26.3
@@ -82,7 +83,11 @@ public final class GenerationSampler {
                 NoiseTransforms.scaledCoordinate(z, config.climateRegionSize()));
 
         double continentalness;
-        if (config.isLandShapeVanilla()) {
+        if (config.isDesigned()) {
+            // Quart coordinates to blocks: the same plan values the terrain was built from.
+            WorldPlan plan = WorldPlan.of(config, WorldgenRuntime.active().seed());
+            continentalness = plan.continentalness(x << 2, z << 2, Climate.unquantizeCoord(terrain.continentalness()));
+        } else if (config.isLandShapeVanilla()) {
             continentalness = Climate.unquantizeCoord(terrain.continentalness());
         } else {
             Climate.TargetPoint landShape = config.isVanilla(WorldgenSetting.CONTINENT_SIZE) ? terrain

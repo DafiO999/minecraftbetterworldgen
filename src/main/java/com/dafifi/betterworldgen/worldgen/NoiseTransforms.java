@@ -19,6 +19,8 @@ public final class NoiseTransforms {
     static final double SEA_LEVEL_OFFSET = -0.508;
     /** Offset of roughly Y=270, above which scaled mountains are compressed so peaks stay below the build limit. */
     static final double OFFSET_SOFT_CAP = 1.1;
+    /** Most terrain offset added above the soft cap (about 30 blocks). */
+    static final double OFFSET_HEADROOM = 0.25;
 
     /** Half-width, in |weirdness|, of the valley band where vanilla carves rivers (peaks-and-valleys below -0.85). */
     static final double RIVER_BAND = 0.05;
@@ -52,10 +54,10 @@ public final class NoiseTransforms {
         if (offset < SEA_LEVEL_OFFSET) return SEA_LEVEL_OFFSET + (offset - SEA_LEVEL_OFFSET) * config.oceanDepth();
         if (offset <= MOUNTAIN_BASE_OFFSET || config.mountainHeight() == 1.0) return offset;
         double scaled = MOUNTAIN_BASE_OFFSET + (offset - MOUNTAIN_BASE_OFFSET) * config.mountainHeight();
-        // Taller mountains are compressed above the cap (or above the original height, if that is higher) so they
-        // approach the build limit gradually instead of being cut flat by it.
+        // Taller mountains are compressed above the cap (or above the original height, if that is higher): the extra
+        // height approaches OFFSET_HEADROOM asymptotically, so even 300 % peaks stay below the build limit.
         double cap = Math.max(OFFSET_SOFT_CAP, offset);
-        return scaled <= cap ? scaled : cap + (scaled - cap) * 0.25;
+        return scaled <= cap ? scaled : cap + OFFSET_HEADROOM * (1.0 - Math.exp(-(scaled - cap) / OFFSET_HEADROOM));
     }
 
     /**

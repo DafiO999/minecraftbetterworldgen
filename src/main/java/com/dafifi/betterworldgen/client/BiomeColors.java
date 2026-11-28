@@ -2,9 +2,17 @@ package com.dafifi.betterworldgen.client;
 
 /** Map colours for biomes, chosen by name so modded biomes with familiar names still get a sensible colour. */
 final class BiomeColors {
+    /** Colours by biome name and whether the column is under water; the name matching below runs once per biome. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> DRY = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> UNDERWATER = new java.util.concurrent.ConcurrentHashMap<>();
+
     private BiomeColors() {}
 
     static int of(String name, boolean underwater) {
+        return (underwater ? UNDERWATER : DRY).computeIfAbsent(name, key -> match(key, underwater));
+    }
+
+    private static int match(String name, boolean underwater) {
         String n = name.substring(name.indexOf(':') + 1);
         if (n.contains("ocean")) {
             if (n.contains("frozen")) return 0x6F8FCF;

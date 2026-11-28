@@ -46,6 +46,11 @@ public final class WorldgenRuntime {
         return override != null ? override : active;
     }
 
+    /** The calling thread's own settings, or {@code null} when it uses the running world's. */
+    public static State threadOverride() {
+        return THREAD_OVERRIDE.get();
+    }
+
     /** Makes the calling thread (e.g. a preview worker) generate with its own settings. Pass null to clear. */
     public static void setThreadOverride(State state) {
         if (state == null) THREAD_OVERRIDE.remove();

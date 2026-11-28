@@ -4,6 +4,7 @@ import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -33,10 +34,13 @@ final class WorldgenSlider extends AbstractSliderButton {
     protected void updateMessage() {
         if (this.setting == null) return;
         double current = this.setting.denormalize(this.value);
-        Component value = this.setting.isVanilla(current)
+        Component value = this.setting.isVanilla(current) && !this.setting.isDesigner()
             ? Component.translatable("betterworldgen.value.vanilla")
             : Component.literal(this.setting.formatDisplay(current));
-        this.setMessage(Component.translatable(this.setting.translationKey()).append(": ").append(value));
+        Component name = Component.translatable(this.setting.translationKey());
+        Component full = name.copy().append(": ").append(value);
+        // Narrow sliders show only the name; the value box next to them shows the number.
+        this.setMessage(Minecraft.getInstance().font.width(full) > this.getWidth() - 8 ? name : full);
     }
 
     @Override

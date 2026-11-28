@@ -7,9 +7,9 @@ plugins {
 def activeVersion = providers.gradleProperty('active_version').get()
 
 // ./gradlew releaseJars collects the jar of every released target into build/release.
-tasks.register('releaseJars', Copy) {
+tasks.register('releaseJars', Sync) {
     group = 'build'
-    description = 'Builds the released jars and copies them to build/release.'
+    description = 'Builds the released jars into build/release (removing stale ones).'
     into layout.buildDirectory.dir('release')
 }
 
@@ -80,12 +80,31 @@ subprojects {
         version = property('neo_version')
 
         runs {
-            client {
-                client()
+            // Playable runs exist only for the four released targets, so `./gradlew runClient` / `runServer` start
+            // those four. Verification-only targets just get the headless self-test below.
+            if (isRelease) {
+                client {
+                    client()
+                }
+                server {
+                    server()
+                    programArgument '--nogui'
+                }
             }
-            server {
-                server()
-                programArgument '--nogui'
+            // Client self-test: opens the World Generation screen, benchmarks it, screenshots it at several GUI scales and
+            // quits. On every target, since a verification target runs the same classes as the jar released for it.
+            clientSelftest {
+                client()
+                systemProperty 'betterworldgen.selftest', 'true'
+                gameDirectory = project.file('run/clientselftest')
+            }
+            // Mod page screenshots: ./gradlew :26.3:runShowcase -Pshowcase=<scenes.json> -PshowcaseScene=<name>
+            // (see client/ClientShowcase.java and scripts/showcase.sh).
+            showcase {
+                client()
+                systemProperty 'betterworldgen.showcase', (findProperty('showcase') ?: '') as String
+                systemProperty 'betterworldgen.showcase.scene', (findProperty('showcaseScene') ?: '') as String
+                gameDirectory = project.file('run/showcase')
             }
             // Headless smoke test used by scripts/smoke-test.sh: generates a world, logs BWG-SELFTEST lines, stops.
             selftest {
@@ -144,6 +163,8 @@ subprojects {
     }
 
     tasks.named('jar', Jar) {
+        // Only the four released targets produce a jar; the others exist to verify that a released jar fits them.
+        enabled = isRelease
         from(rootProject.file('LICENSE')) {
             into 'META-INF'
         }
@@ -162,6 +183,6 @@ subprojects {
         tasks.named('check') { dependsOn verifySharedJar }
     }
     if (isRelease) {
-        rootProject.tasks.named('releaseJars', Copy) { from(tasks.named('jar')) }
+        rootProject.tasks.named('releaseJars', Sync) { from(tasks.named('jar')) }
     }
 }

@@ -33,6 +33,12 @@ jobs:
             scripts/smoke-test.sh "$version" highlands
           done
 
+      # Designer layouts measured in-game, and the Create World preview compared column by column with the world.
+      - name: Design and preview tests
+        run: >
+          scripts/design-test.sh 1.21.1,26.1.2,26.2,26.3 scripts/design-scenarios.json 12345
+          '{"world_shape":3,"world_size":6144,"continent_count":3,"continent_radius":900,"mountain_ranges":3,"temperature":0.4}'
+
       - uses: actions/upload-artifact@v4
         with:
           name: jars

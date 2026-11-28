@@ -59,6 +59,15 @@ class NoiseTransformsTest {
         assertEquals(-0.4, NoiseTransforms.offset(-0.4, deep), 1e-12);
     }
 
+    @Test
+    void tallestMountainsStayBelowTheBuildLimit() {
+        GenerationConfig tallest = V.with(WorldgenSetting.MOUNTAIN_HEIGHT, WorldgenSetting.MOUNTAIN_HEIGHT.max());
+        for (double offset = -0.2; offset <= 1.0; offset += 0.01) {
+            double result = NoiseTransforms.offset(offset, tallest);
+            assertTrue(result < NoiseTransforms.OFFSET_SOFT_CAP + NoiseTransforms.OFFSET_HEADROOM, "offset " + offset + " -> " + result);
+        }
+    }
+
     private static void assertMonotonic(DoubleUnaryOperator function, String label) {
         double previous = Double.NEGATIVE_INFINITY;
         for (double value = -1.5; value <= 1.5; value += 0.001) {

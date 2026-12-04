@@ -4,6 +4,9 @@ import com.dafifi.betterworldgen.WorldgenRuntime;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -31,6 +34,15 @@ public final class OverworldHooks {
     private static final Set<String> OFFSET = keys("overworld/offset", "overworld_large_biomes/offset", "overworld_amplified/offset");
     private static final Set<String> JAGGEDNESS = keys("overworld/jaggedness", "overworld_large_biomes/jaggedness",
         "overworld_amplified/jaggedness");
+    /**
+     * Vanilla's Overworld climate inputs, and the {@code overworld/noise_router/*} files that Terralith and Tectonic put
+     * between the noise router and those inputs.
+     */
+    private static final Set<String> CLIMATE = keys("overworld/continents", "overworld_large_biomes/continents",
+        "overworld/temperature", "overworld_large_biomes/temperature", "overworld/vegetation", "overworld_large_biomes/vegetation",
+        "overworld/noise_router/continents", "overworld/noise_router/temperature", "overworld/noise_router/vegetation");
+    /** How many functions deep a climate input may hide its Overworld reference (e.g. router -> add(0, ref) -> ref). */
+    static final int CLIMATE_SEARCH_DEPTH = 4;
 
     private OverworldHooks() {}
 
@@ -84,7 +96,57 @@ public final class OverworldHooks {
 
     /** Whether a router uses vanilla's Overworld continentalness, i.e. whether the terrain controls apply to it. */
     public static boolean isOverworldLike(NoiseRouter router) {
-        return router.continents() instanceof DensityFunctions.HolderHolder holder
-            && holder.function().unwrapKey().filter(key -> CONTINENTS.contains(key.toString())).isPresent();
+        return references(router.continents(), CONTINENTS);
+    }
+
+    //#if MC >= 26.3
+    //$$ /**
+     //$$ * Minecraft 26.3+: whether the climate controls apply to a router's climate sampler. They apply when its
+     //$$ * continentalness, temperature or vegetation leads to vanilla's Overworld (or Large Biomes) climate functions, directly
+     //$$ * or through a few wrappers such as Terralith's and Tectonic's {@code add(0, ...)} files. The Nether, the End and other
+     //$$ * dimensions build their climate from other noises and stay unchanged.
+     //$$ */
+    //$$ public static boolean hasOverworldClimate(NoiseRouter router) {
+        //$$ return reachesOverworldClimate(router.continents()) || reachesOverworldClimate(router.temperature())
+            //$$ || reachesOverworldClimate(router.vegetation());
+    //$$ }
+
+    //$$ private static boolean reachesOverworldClimate(DensityFunction function) {
+        //$$ // rewriteChildren visits every direct input, a reference's target included; returning each input unchanged
+        //$$ // leaves the function as it is.
+        //$$ return reachesOverworldClimate(function, OverworldHooks::referenceKey,
+            //$$ (parent, visit) -> parent.rewriteChildren(child -> {
+                //$$ visit.accept(child);
+                //$$ return child;
+            //$$ }), CLIMATE_SEARCH_DEPTH);
+    //$$ }
+    //#endif
+
+    /**
+     * Whether {@code node}, or a function at most {@code depth} levels below it, is a reference to one of the Overworld
+     * climate functions. {@code keyOf} gives a node's registry key ({@code null} for inline functions) and
+     * {@code children} lists its direct inputs.
+     */
+    static <T> boolean reachesOverworldClimate(T node, Function<T, ResourceKey<?>> keyOf, BiConsumer<T, Consumer<T>> children,
+        int depth) {
+        if (matches(keyOf.apply(node), CLIMATE)) return true;
+        if (depth <= 0) return false;
+        boolean[] found = {false};
+        children.accept(node, child -> {
+            if (!found[0]) found[0] = reachesOverworldClimate(child, keyOf, children, depth - 1);
+        });
+        return found[0];
+    }
+
+    private static ResourceKey<?> referenceKey(DensityFunction function) {
+        return function instanceof DensityFunctions.HolderHolder holder ? holder.function().unwrapKey().orElse(null) : null;
+    }
+
+    private static boolean references(DensityFunction function, Set<String> keys) {
+        return matches(referenceKey(function), keys);
+    }
+
+    private static boolean matches(ResourceKey<?> key, Set<String> keys) {
+        return key != null && keys.contains(key.toString());
     }
 }

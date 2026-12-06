@@ -194,6 +194,21 @@ final class WorldgenIcons {
                     g.rect(spot[0], spot[1], spot[0] + 2, spot[1] + (i % 2 == 0 ? 2 : 1), WATER);
                 }
             }
+            case PLANNED_MOUNTAINS -> {
+                if (Math.round(value) == WorldgenSetting.MOUNTAINS_PLANNED) {
+                    // Long ranges laid across the land, seen from above.
+                    g.fill(LAND);
+                    ridge(g, 1.5, 6.0, 14.5, 2.5, 0.9);
+                    ridge(g, 2.5, 14.0, 13.0, 9.5, 0.9);
+                } else {
+                    // Minecraft's own mountains: scattered peaks of different heights, side view.
+                    double[] h = filled(3);
+                    for (int x = 0; x < SIZE; x++) {
+                        h[x] = Math.max(h[x], Math.max(peak(x, 3.5, 3.2, 9), Math.max(peak(x, 9.0, 3.6, 12), peak(x, 14.0, 2.6, 7))));
+                    }
+                    side(g, h, 0, SKY);
+                }
+            }
             case MOUNTAIN_RANGES -> {
                 g.fill(LAND);
                 // More than four ridges would merge into one patch at this size.
@@ -351,6 +366,21 @@ final class WorldgenIcons {
                         int cy = Math.floorDiv(y + patch / 3, patch);
                         g.set(x, y, colors[Math.floorMod(cx * 2 + cy * 3, colors.length)]);
                     }
+                }
+            }
+            case TECTONIC_TERRAIN -> {
+                if (Math.round(value) == WorldgenSetting.MOD_FOLLOWS_LAYOUT) {
+                    // The planned map, framed: the mod's land follows the layout.
+                    g.fill(OCEAN);
+                    g.blob(6.5, 8, 4.6, 1.0, 5, LAND);
+                    g.blob(12.5, 4, 1.8, 0.4, 2, LAND);
+                    g.line(4, 10, 8, 5.5, 0.8, STONE);
+                    g.frame(0, 0, SIZE - 1, SIZE - 1, BORDER);
+                } else {
+                    // The mod's own rugged terrain in side view.
+                    double[] h = new double[SIZE];
+                    for (int x = 0; x < SIZE; x++) h[x] = Math.max(Math.max(peak(x, 4.5, 4.5, 13), peak(x, 11.5, 4.5, 10)), 3.5) + JAGGED[x] * 0.15;
+                    side(g, h, 4, SKY);
                 }
             }
             default -> g.fill(STONE_DARK);
@@ -559,6 +589,13 @@ final class WorldgenIcons {
                 g.rect(7, 10, 14, 13, CLOUD);
                 g.rect(8, 9, 12, 10, CLOUD);
                 g.rect(9, 8, 11, 9, CLOUD);
+            }
+            case OTHER_MODS -> {
+                // A puzzle piece: other mods fitting together with this one.
+                g.rect(2, 4, 12, 14, LAND);
+                g.disc(7, 3, 2.1, LAND);
+                g.disc(13, 9, 2.1, LAND);
+                g.rect(5, 7, 9, 11, GRASS);
             }
         }
         g.outline(OUTLINE);

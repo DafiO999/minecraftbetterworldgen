@@ -71,7 +71,10 @@ public final class ServerSettings {
         help.add("Generation settings for worlds this dedicated server creates. Existing worlds keep the settings in their level.dat.");
         help.add("'preset' is a built-in preset id or a share code (BWG1....) copied from the in-game Saved Presets screen.");
         help.add("Values in 'settings' override the preset. Remove a value to keep the preset's value.");
-        help.add("world_shape: 0 = Classic (noise adjustments only), 1 = Endless, 2 = Designed area (vanilla outside), 3 = Island map (ocean outside).");
+        help.add("world_shape: 0 = Natural (Minecraft places the land), 1 = Endless, 2 = Region (normal land outside), 3 = Island map (ocean outside).");
+        help.add("planned_mountains (Natural layout only): 0 = Minecraft's own mountains, 1 = also add the planned mountain ranges and highlands.");
+        help.add("tectonic_terrain (only with Tectonic): 0 = Tectonic's land follows your layout and terrain settings, "
+            + "1 = Tectonic keeps its own terrain and only roughness, beach width and climate apply.");
         StringBuilder presets = new StringBuilder("Built-in presets:");
         for (BuiltInPreset preset : BuiltInPreset.values()) presets.append(' ').append(preset.id());
         help.add(presets.toString());

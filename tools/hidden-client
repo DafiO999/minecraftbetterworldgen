@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project=$(cd "$(dirname "$0")/.." && pwd)
+xvfb=${BWG_XVFB:-Xvfb}
+if ! command -v "$xvfb" >/dev/null; then
+    xvfb="$project/build/release-verification/xvfb/usr/bin/Xvfb"
+fi
+if ! command -v "$xvfb" >/dev/null; then
+    echo 'Install Xvfb or set BWG_XVFB to its executable.' >&2
+    exit 1
+fi
+
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET XAUTHORITY DBUS_SESSION_BUS_ADDRESS
+export XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 SDL_VIDEODRIVER=x11 ALSOFT_DRIVERS=null
+export XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
+trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
+
+# Reserve a display before publishing its private authorization cookie.
+exec {display_registry}>"${TMPDIR:-/tmp}/bwg-hidden-client-$UID.lock"
+flock "$display_registry"
+number=99
+while [[ -e "/tmp/.X$number-lock" || -e "/tmp/.X11-unix/X$number" ]]; do
+    ((number+=1))
+done
+export DISPLAY=":$number"
+touch "$XAUTHORITY"
+xauth -q add "$DISPLAY" . "$(mcookie)"
+"$xvfb" "$DISPLAY" -screen 0 "${BWG_SCREEN:-1920x1080}x24" -nolisten tcp -noreset -auth "$XAUTHORITY" &
+display_pid=$!
+cleanup() {
+    kill "$display_pid" 2>/dev/null || true
+    wait "$display_pid" 2>/dev/null || true
+    rm -rf "$XDG_RUNTIME_DIR"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+for ((i=0; i<100; i++)); do
+    [[ -S "/tmp/.X11-unix/X$number" ]] && break
+    kill -0 "$display_pid" || exit 1
+    sleep .1
+done
+[[ -S "/tmp/.X11-unix/X$number" ]]
+flock -u "$display_registry"
+
+printf 'Private Minecraft display %s (XAUTHORITY=%s)\n' "$DISPLAY" "$XAUTHORITY"
+cd "$project"
+if [[ ${1:-} == -- ]]; then
+    shift
+    "$@"
+else
+    ./gradlew :1.21.1:runClient "$@"
+fi

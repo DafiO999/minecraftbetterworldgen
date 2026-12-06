@@ -37,8 +37,12 @@ public final class WorldPlan {
     private final List<Range> ranges = new ArrayList<>();
     private final Index index;
 
-    // Endless shape: features are generated per cell on demand.
+    // Endless shape (and planned mountains on a Natural world): features are generated per cell on demand.
     private final double cellSize;
+    private final double cellRadius;
+    private final double cellGap;
+    private final double islandAmount;
+    private final double lakeAmount;
     private final Map<Long, Cell> cells = new ConcurrentHashMap<>();
     private final GenerationConfig config;
 
@@ -76,7 +80,7 @@ public final class WorldPlan {
 
     /** The plan for a world, or {@code null} when the config does not use the designer. */
     public static WorldPlan of(GenerationConfig config, long worldSeed) {
-        if (!config.isDesigned()) return null;
+        if (!config.hasPlan()) return null;
         if (CACHE.size() > 16) CACHE.clear();
         return CACHE.computeIfAbsent(new Key(worldSeed, config), key -> new WorldPlan(key.config(), key.seed()));
     }
@@ -87,17 +91,40 @@ public final class WorldPlan {
         this.seed = mix(worldSeed ^ 0x5DEECE66DL, (long) config.get(WorldgenSetting.LAYOUT_SEED));
         this.halfSize = config.get(WorldgenSetting.WORLD_SIZE) / 2.0;
         this.edgeMargin = Math.max(256.0, this.halfSize * 0.12);
-        this.coastline = config.get(WorldgenSetting.COASTLINE);
+        this.coastline = this.shape == WorldgenSetting.SHAPE_CLASSIC ? WorldgenSetting.COASTLINE.vanilla()
+            : config.get(WorldgenSetting.COASTLINE);
         this.foothills = config.get(WorldgenSetting.FOOTHILLS);
-        double radius = config.get(WorldgenSetting.CONTINENT_RADIUS);
-        this.cellSize = 2.0 * radius + config.get(WorldgenSetting.OCEAN_GAP);
-        if (this.shape == WorldgenSetting.SHAPE_ENDLESS) {
+        if (this.shape == WorldgenSetting.SHAPE_CLASSIC) {
+            // Planned mountains on a Natural world: Minecraft keeps its own land, so ranges and highlands are placed
+            // per region of a fixed size, as if each region held one default continent. No islands or lakes.
+            this.cellRadius = WorldgenSetting.CONTINENT_RADIUS.vanilla();
+            this.cellGap = WorldgenSetting.OCEAN_GAP.vanilla();
+            this.islandAmount = 0.0;
+            this.lakeAmount = 0.0;
+        } else {
+            this.cellRadius = config.get(WorldgenSetting.CONTINENT_RADIUS);
+            this.cellGap = config.get(WorldgenSetting.OCEAN_GAP);
+            this.islandAmount = config.get(WorldgenSetting.ISLANDS);
+            this.lakeAmount = config.get(WorldgenSetting.LAKES);
+        }
+        this.cellSize = 2.0 * this.cellRadius + this.cellGap;
+        if (this.shape == WorldgenSetting.SHAPE_ENDLESS || this.shape == WorldgenSetting.SHAPE_CLASSIC) {
             this.index = null;
         } else {
             this.placeDesignedArea(config);
             this.index = new Index(this.lands, this.lakes, this.highlands, this.ranges);
         }
     }
+
+    /** Just above the continentalness below which Tectonic places its own islands. */
+    static final double TECTONIC_ISLAND_LIMIT = -0.499;
+    /** Natural worlds: planned mountains fade in from Minecraft's coast to slightly inland. */
+    static final double NATURAL_COAST = -0.11;
+    static final double NATURAL_INLAND = 0.05;
+    /** Tectonic erosion magnitude kept between ranges, above the band where Tectonic builds mountains. */
+    static final double TECTONIC_FLAT_EROSION = 0.3;
+    /** Tectonic erosion magnitude for foothills and highlands: hills, but no peaks. */
+    static final double TECTONIC_HILL_EROSION = 0.16;
 
     public int shape() { return this.shape; }
     public double halfSize() { return this.halfSize; }
@@ -110,6 +137,12 @@ public final class WorldPlan {
     /** Continentalness for a column, replacing vanilla's large-scale shape but keeping a little of its local detail. */
     public double continentalness(int x, int z, double vanilla) {
         Sample s = this.sample(x, z);
+        if (this.shape == WorldgenSetting.SHAPE_CLASSIC) {
+            // Minecraft's own land and oceans stay; ranges and highlands only rise where Minecraft placed land.
+            double onLand = smoothstep(NATURAL_COAST, NATURAL_INLAND, vanilla);
+            double value = lerp(vanilla, Math.max(vanilla, 0.55), s.mountain * onLand);
+            return value + 0.3 * s.highland * onLand;
+        }
         double land = s.land;
         double value;
         if (land >= 0.0) {
@@ -138,12 +171,46 @@ public final class WorldPlan {
      */
     public double erosion(int x, int z, double vanilla) {
         Sample s = this.sample(x, z);
+        if (this.shape == WorldgenSetting.SHAPE_CLASSIC) {
+            // Natural world: Minecraft's own mountains stay, the planned ranges come on top (and their hilly belt).
+            double value = lerp(vanilla, Math.min(vanilla, -0.45), s.foothill * this.foothills);
+            value = lerp(value, Math.min(value, -0.3), s.highland);
+            return lerp(value, -0.85, s.mountain);
+        }
         double floor = -0.2225 - 0.3 * this.foothills;
         double value = Math.max(vanilla, floor);
         value = lerp(value, Math.min(value, -0.45), s.foothill * this.foothills);
         value = lerp(value, Math.min(value, -0.3), s.highland);
         value = lerp(value, -0.85, s.mountain);
         return this.shape == WorldgenSetting.SHAPE_AREA ? lerp(value, vanilla, s.outside) : value;
+    }
+
+    /**
+     * Continentalness for Tectonic's own continentalness ({@code tectonic:noise/raw_continents}), which uses about the
+     * same scale as vanilla's. Tectonic raises islands wherever it is below -0.5; the layout has its own islands, so
+     * planned oceans stay just above that, except outside a designed area, where Tectonic generates as it normally does.
+     */
+    public double tectonicContinentalness(int x, int z, double tectonic) {
+        if (this.shape == WorldgenSetting.SHAPE_CLASSIC) return this.continentalness(x, z, tectonic);
+        double value = Math.max(this.continentalness(x, z, tectonic), TECTONIC_ISLAND_LIMIT);
+        if (this.shape == WorldgenSetting.SHAPE_AREA) value = lerp(value, tectonic, this.sample(x, z).outside);
+        return value;
+    }
+
+    /**
+     * Erosion for Tectonic's own erosion noise ({@code tectonic:noise/continent/erosion_raw}). Tectonic raises mountains
+     * where that noise is close to zero (it folds the value), the opposite of vanilla's low-erosion mountains, so ranges
+     * pull it to zero and the land between them is kept away from zero. The sign, which Tectonic also reads, is kept.
+     */
+    public double tectonicErosion(int x, int z, double tectonic) {
+        Sample s = this.sample(x, z);
+        double floor = this.shape == WorldgenSetting.SHAPE_CLASSIC ? 0.0 : Math.max(0.0, TECTONIC_FLAT_EROSION - 0.1 * this.foothills);
+        double magnitude = Math.max(Math.abs(tectonic), floor);
+        magnitude = lerp(magnitude, Math.min(magnitude, TECTONIC_HILL_EROSION), s.foothill * this.foothills);
+        magnitude = lerp(magnitude, Math.min(magnitude, TECTONIC_HILL_EROSION), s.highland);
+        magnitude = lerp(magnitude, 0.0, s.mountain);
+        double value = Math.copySign(magnitude, tectonic);
+        return this.shape == WorldgenSetting.SHAPE_AREA ? lerp(value, tectonic, s.outside) : value;
     }
 
     Sample sample(int x, int z) {
@@ -157,7 +224,7 @@ public final class WorldPlan {
         s.foothill = 0.0;
         s.highland = 0.0;
         s.outside = 0.0;
-        if (this.shape == WorldgenSetting.SHAPE_ENDLESS) {
+        if (this.shape == WorldgenSetting.SHAPE_ENDLESS || this.shape == WorldgenSetting.SHAPE_CLASSIC) {
             int cx = (int) Math.floor(x / this.cellSize);
             int cz = (int) Math.floor(z / this.cellSize);
             for (int dx = -1; dx <= 1; dx++) {
@@ -280,7 +347,7 @@ public final class WorldPlan {
     private void decorateContinent(Blob continent, Rng rng, GenerationConfig config, List<Blob> lakes, List<Blob> highlands,
         List<Range> ranges) {
         double r = continent.radius;
-        double lakeAmount = config.get(WorldgenSetting.LAKES);
+        double lakeAmount = this.lakeAmount;
         int lakeCount = Math.min(MAX_LAKES, (int) Math.round(lakeAmount * (1.0 + 5.0 * Math.pow(r / 1500.0, 2.0))));
         for (int i = 0; i < lakeCount; i++) {
             double angle = rng.range(0, Math.PI * 2);
@@ -341,8 +408,8 @@ public final class WorldPlan {
         if (cell != null) return cell;
         if (this.cells.size() > 4096) this.cells.clear();
         Rng rng = new Rng(mix(mix(this.seed, cx), cz));
-        double radius = this.config.get(WorldgenSetting.CONTINENT_RADIUS);
-        double gap = this.config.get(WorldgenSetting.OCEAN_GAP);
+        double radius = this.cellRadius;
+        double gap = this.cellGap;
         double jitter = gap * 0.4;
         double x = (cx + 0.5) * this.cellSize + rng.range(-jitter, jitter);
         double z = (cz + 0.5) * this.cellSize + rng.range(-jitter, jitter);
@@ -354,7 +421,7 @@ public final class WorldPlan {
         lands.add(continent);
         this.decorateContinent(continent, rng, this.config, lakes, highlands, ranges);
         int islands = Math.min(MAX_CELL_ISLANDS,
-            (int) Math.round(this.config.get(WorldgenSetting.ISLANDS) * 6.0 * Math.pow(this.cellSize / 4000.0, 2.0)));
+            (int) Math.round(this.islandAmount * 6.0 * Math.pow(this.cellSize / 4000.0, 2.0)));
         for (int i = 0; i < islands; i++) {
             double r = rng.range(60.0, 120.0 + radius * 0.15);
             double angle = rng.range(0, Math.PI * 2);

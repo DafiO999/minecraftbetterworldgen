@@ -47,6 +47,28 @@ public final class NoiseTransforms {
     }
 
     /**
+     * {@link #erosion} for Tectonic's folded erosion noise, where mountains rise close to zero: more erosion or fewer
+     * mountains move the value away from zero, keeping its sign.
+     */
+    public static double tectonicErosion(double erosion, GenerationConfig config) {
+        double shift = 0.5 * (config.erosion() * EROSION_BIAS_SCALE - (config.mountainAmount() - 1.0) * MOUNTAIN_EROSION_SCALE);
+        if (shift == 0.0) return erosion;
+        return Math.copySign(Math.max(0.0, Math.abs(erosion) + shift), erosion);
+    }
+
+    /** Tectonic's continentalness with Ocean Amount applied, inside the range Tectonic clamps it to. */
+    public static double tectonicContinentalness(double continentalness, GenerationConfig config) {
+        return Math.max(-1.0, Math.min(2.0, continentalness + oceanBias(config)));
+    }
+
+    /** {@link #weirdness} for Tectonic's ridge noise: river width only, since Tectonic shapes its own peaks. */
+    public static double tectonicRidges(double ridges, GenerationConfig config) {
+        double magnitude = Math.abs(ridges);
+        if (magnitude >= 1.0) return ridges;
+        return Math.copySign(stretch(magnitude, 0.0, RIVER_BAND, 1.0, config.riverWidth()), ridges);
+    }
+
+    /**
      * Transforms the terrain offset (vanilla's base surface height): below sea level it scales the depth of the seabed,
      * above about Y=100 it scales the height of hills and mountains.
      */

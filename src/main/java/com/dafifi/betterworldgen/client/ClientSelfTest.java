@@ -2,6 +2,7 @@ package com.dafifi.betterworldgen.client;
 
 import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.BuiltInPreset;
+import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import java.io.File;
 import net.minecraft.client.Minecraft;
@@ -36,7 +37,16 @@ public final class ClientSelfTest {
     private static int growthShots;
 
     /** GUI scale, simulated scaled size (0 = the window's) and tab of each extra screenshot, taken with a designed preset. */
-    private record Shot(int guiScale, int width, int height, WorldgenSetting.Category category) {}
+    private record Shot(int guiScale, int width, int height, WorldgenSetting.Category category, double tectonic, int natural) {
+        /** {@code natural}: 0 keeps the designed preset, 1 switches to a Natural world, 2 to one with planned mountains. */
+        Shot(int guiScale, int width, int height, WorldgenSetting.Category category) {
+            this(guiScale, width, height, category, WorldgenSetting.MOD_FOLLOWS_LAYOUT, 0);
+        }
+
+        Shot(int guiScale, int width, int height, WorldgenSetting.Category category, double tectonic) {
+            this(guiScale, width, height, category, tectonic, 0);
+        }
+    }
 
     private static final Shot[] SHOTS = {
         new Shot(2, 0, 0, WorldgenSetting.Category.LAYOUT),
@@ -46,6 +56,14 @@ public final class ClientSelfTest {
         new Shot(1, 640, 360, WorldgenSetting.Category.LAYOUT),
         new Shot(1, 854, 480, WorldgenSetting.Category.CLIMATE),
         new Shot(1, 0, 0, WorldgenSetting.Category.LAND_WATER),
+        // Only taken when Tectonic is installed: the Other Mods tab, and Tectonic keeping its own terrain.
+        new Shot(2, 0, 0, WorldgenSetting.Category.OTHER_MODS),
+        new Shot(2, 0, 0, WorldgenSetting.Category.OTHER_MODS, WorldgenSetting.MOD_KEEPS_OWN),
+        new Shot(2, 0, 0, WorldgenSetting.Category.TERRAIN, WorldgenSetting.MOD_KEEPS_OWN),
+        // A Natural world: its Layout tab, then its Mountains tab without and with planned mountain ranges.
+        new Shot(2, 0, 0, WorldgenSetting.Category.LAYOUT, WorldgenSetting.MOD_FOLLOWS_LAYOUT, 1),
+        new Shot(2, 0, 0, WorldgenSetting.Category.MOUNTAINS, WorldgenSetting.MOD_FOLLOWS_LAYOUT, 1),
+        new Shot(2, 0, 0, WorldgenSetting.Category.MOUNTAINS, WorldgenSetting.MOD_FOLLOWS_LAYOUT, 2),
     };
 
     private ClientSelfTest() {}
@@ -111,7 +129,18 @@ public final class ClientSelfTest {
                 case 5 -> {
                     // Set up the next shot, then wait for the preview before taking it.
                     if (ticks == 1) {
+                        while (shot < SHOTS.length && !SHOTS[shot].category().isAvailable()) shot++;
+                        if (shot >= SHOTS.length) {
+                            minecraft.options.guiScale().set(originalGuiScale);
+                            resize(minecraft);
+                            next();
+                            return;
+                        }
                         Shot next = SHOTS[shot];
+                        GenerationConfig config = next.natural() == 0 ? settingsScreen.getConfig()
+                            : GenerationConfig.VANILLA.with(WorldgenSetting.PLANNED_MOUNTAINS, next.natural() == 2
+                                ? WorldgenSetting.MOUNTAINS_PLANNED : WorldgenSetting.MOUNTAINS_NATURAL);
+                        settingsScreen.setConfig(config.with(WorldgenSetting.TECTONIC_TERRAIN, next.tectonic()));
                         minecraft.options.guiScale().set(next.guiScale());
                         resize(minecraft);
                         settingsScreen.selectCategory(next.category());
@@ -121,7 +150,9 @@ public final class ClientSelfTest {
                     if (ticks < 30 || (settingsScreen.previewProgress() < 1.0F && ticks < 400)) return;
                     Shot current = SHOTS[shot];
                     String label = "scale" + current.guiScale() + (current.width() > 0 ? "-" + current.width() + "x" + current.height() : "")
-                        + "-" + current.category().name().toLowerCase(java.util.Locale.ROOT);
+                        + "-" + current.category().name().toLowerCase(java.util.Locale.ROOT)
+                        + (current.tectonic() == WorldgenSetting.MOD_KEEPS_OWN ? "-tectonic-own" : "")
+                        + (current.natural() == 1 ? "-natural" : current.natural() == 2 ? "-natural-planned" : "");
                     log("shot_" + label, settingsScreen.width + "x" + settingsScreen.height);
                     screenshot(minecraft, label);
                     shot++;

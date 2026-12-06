@@ -66,16 +66,24 @@ public final class GenerationSampler {
     }
 
     /**
-     * The climate point used for biome placement (and the world spawn search) at a quart position.
+     * The climate point used for biome placement (and the world spawn search) at a quart position, from the unadjusted
+     * climate sampler of an Overworld-style noise router.
      *
      * <p>Erosion, weirdness and depth come from the same position the terrain uses (already transformed by
      * {@link NoiseAxisFunction}, including the mountain controls), so river, peak and plateau biomes stay on matching
-     * terrain. Only temperature and
-     * humidity are sampled at the scaled climate-region position.
+     * terrain. Only temperature and humidity are sampled at the scaled climate-region position.
+     *
+     * <p>{@code applyLandShape} says whether the sampler reads vanilla's own continentalness noise, which the terrain reads
+     * with the land-shape controls applied but the climate sampler reads unchanged, so they are applied here. When a
+     * world generation mod routes continentalness through its own files (Terralith), the sampler already reads the
+     * transformed value; when a mod replaces it (Tectonic), the terrain ignores the land-shape controls. Either way the
+     * sampler's value is the one the terrain was built from and is used as it is.
      */
-    public static Climate.TargetPoint sampleClimate(Climate.Sampler sampler, int x, int y, int z, GenerationConfig config) {
+    public static Climate.TargetPoint sampleClimate(Climate.Sampler sampler, int x, int y, int z, WorldgenRuntime.State state,
+        boolean applyLandShape) {
+        GenerationConfig config = state.config();
         if (config.isVanilla()) return sampler.sample(x, y, z);
-        if (config.isLegacy()) return sampleClimateLegacy(sampler, x, y, z, config);
+        if (config.isLegacy() && applyLandShape) return sampleClimateLegacy(sampler, x, y, z, config);
 
         Climate.TargetPoint terrain = sampler.sample(x, y, z);
         Climate.TargetPoint climate = config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE) ? terrain
@@ -83,9 +91,11 @@ public final class GenerationSampler {
                 NoiseTransforms.scaledCoordinate(z, config.climateRegionSize()));
 
         double continentalness;
-        if (config.isDesigned()) {
+        if (!applyLandShape) {
+            continentalness = Climate.unquantizeCoord(terrain.continentalness());
+        } else if (config.isDesigned()) {
             // Quart coordinates to blocks: the same plan values the terrain was built from.
-            WorldPlan plan = WorldPlan.of(config, WorldgenRuntime.active().seed());
+            WorldPlan plan = WorldPlan.of(config, state.seed());
             continentalness = plan.continentalness(x << 2, z << 2, Climate.unquantizeCoord(terrain.continentalness()));
         } else if (config.isLandShapeVanilla()) {
             continentalness = Climate.unquantizeCoord(terrain.continentalness());
@@ -94,6 +104,10 @@ public final class GenerationSampler {
                 : sampler.sample(NoiseTransforms.scaledCoordinate(x, config.continentSize()), y,
                     NoiseTransforms.scaledCoordinate(z, config.continentSize()));
             continentalness = Climate.unquantizeCoord(landShape.continentalness()) + NoiseTransforms.oceanBias(config);
+        }
+        if (applyLandShape && config.hasPlannedMountains()) {
+            // Planned mountains on a Natural world, on top of Minecraft's own shape, as the terrain has them.
+            continentalness = WorldPlan.of(config, state.seed()).continentalness(x << 2, z << 2, continentalness);
         }
         continentalness = NoiseTransforms.beachContinentalness(continentalness, config);
 

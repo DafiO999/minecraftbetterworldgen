@@ -44,8 +44,14 @@ public final class SelfTest {
 
     static void runOnServer(MinecraftServer server) {
         try {
-            MixinEnvironment.getCurrentEnvironment().audit();
-            log("mixins", "applied");
+            try {
+                MixinEnvironment.getCurrentEnvironment().audit();
+                log("mixins", "applied");
+            } catch (RuntimeException | Error exception) {
+                // Other mods installed for compatibility checks may ship client-only mixins that cannot load on a
+                // dedicated server. Report it and carry on: this mod's own mixins fail on load if their targets change.
+                log("mixins", "audit_failed " + exception.getMessage());
+            }
             ServerLevel level = server.overworld();
             ChunkGenerator generator = level.getChunkSource().getGenerator();
             GenerationConfig config = WorldgenRuntime.active().config();
@@ -237,6 +243,13 @@ public final class SelfTest {
         boolean[][] landGrid = new boolean[GRID][GRID];
         int land = 0;
         int mountains = 0;
+        // Biomes that contradict the terrain under them: an ocean biome on dry land, or a land biome on a deep seabed.
+        // Vanilla has a few of each (islands, deep lakes); many more mean biomes and terrain follow different layouts.
+        int oceanOnLand = 0;
+        int landInSea = 0;
+        // Biomes added by other mods (any namespace but minecraft): their share of land columns and how many kinds.
+        int modLand = 0;
+        java.util.Set<String> modKinds = new java.util.HashSet<>();
         double sum = 0;
         Map<String, Integer> biomes = new HashMap<>();
         for (int gx = 0; gx < GRID; gx++) {
@@ -247,6 +260,12 @@ public final class SelfTest {
                 int height = column.height();
                 String name = column.biome();
                 boolean isLand = height >= 63 || name.contains("river");
+                boolean oceanBiome = name.contains("ocean");
+                if (oceanBiome && height >= 66) oceanOnLand++;
+                if (!oceanBiome && !name.contains("river") && height <= 50) landInSea++;
+                boolean modBiome = !name.startsWith("minecraft:");
+                if (modBiome) modKinds.add(name);
+                if (modBiome && isLand) modLand++;
                 if (isLand) land++;
                 if (height >= 120) mountains++;
                 landGrid[gx][gz] = isLand;
@@ -257,9 +276,10 @@ public final class SelfTest {
         StringBuilder top = new StringBuilder();
         biomes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4)
             .forEach(entry -> top.append(entry.getKey()).append(':').append(entry.getValue()).append(','));
-        return String.format(Locale.ROOT, "land=%.3f mean=%.1f mountains=%.3f landmasses=%d grid=%d biomes=%s",
+        return String.format(Locale.ROOT,
+            "land=%.3f mean=%.1f mountains=%.3f landmasses=%d grid=%d ocean_on_land=%d land_in_sea=%d mod_land=%.3f mod_kinds=%d biomes=%s",
             land / (double) (GRID * GRID), sum / (GRID * GRID), mountains / (double) Math.max(1, land),
-            landmasses(landGrid, 4), spacing, top);
+            landmasses(landGrid, 4), spacing, oceanOnLand, landInSea, modLand / (double) Math.max(1, land), modKinds.size(), top);
     }
 
     /** Separate land regions of at least {@code minimum} grid cells (4-connected). */

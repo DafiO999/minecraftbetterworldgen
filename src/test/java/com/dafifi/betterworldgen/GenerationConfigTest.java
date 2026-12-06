@@ -75,4 +75,48 @@ class GenerationConfigTest {
         assertEquals("150", WorldgenSetting.OCEAN_AMOUNT.formatEditable(1.5));
         assertEquals("+0.25", WorldgenSetting.TEMPERATURE.formatEditable(0.25));
     }
+
+    @Test
+    void plannedMountainsMakeANaturalWorldNonVanillaAndShareTheirOptions() {
+        GenerationConfig config = GenerationConfig.VANILLA.with(WorldgenSetting.PLANNED_MOUNTAINS, WorldgenSetting.MOUNTAINS_PLANNED)
+            .with(WorldgenSetting.MOUNTAIN_RANGES, 5).with(WorldgenSetting.CONTINENT_COUNT, 9);
+        assertFalse(config.isVanilla());
+        assertTrue(config.uses(WorldgenSetting.MOUNTAIN_RANGES));
+        assertFalse(config.uses(WorldgenSetting.CONTINENT_COUNT));
+        GenerationConfig decoded = ShareCode.decode(ShareCode.encode(config)).orElseThrow();
+        assertEquals(5, decoded.get(WorldgenSetting.MOUNTAIN_RANGES));
+        assertTrue(decoded.hasPlannedMountains());
+        // A hidden option of the planned layouts is not shared.
+        assertTrue(decoded.isVanilla(WorldgenSetting.CONTINENT_COUNT));
+        // Without planned mountains, the mountain options of a Natural world do nothing.
+        assertTrue(GenerationConfig.VANILLA.with(WorldgenSetting.MOUNTAIN_RANGES, 5).isVanilla());
+    }
+
+    @Test
+    void otherModOptionsAloneChangeNothing() {
+        GenerationConfig config = GenerationConfig.VANILLA.with(WorldgenSetting.TECTONIC_TERRAIN, WorldgenSetting.MOD_KEEPS_OWN);
+        assertTrue(config.isVanilla());
+        assertFalse(config.tectonicFollowsLayout());
+        assertTrue(GenerationConfig.VANILLA.tectonicFollowsLayout(), "new worlds let the layout drive the other mods");
+    }
+
+    @Test
+    void worldsSavedBeforeTheModOptionsKeepTheModsOwnGeneration() {
+        JsonObject saved = new JsonObject();
+        saved.addProperty("Version", 2);
+        saved.addProperty("ocean_amount", 1.5);
+        JsonObject root = new JsonObject();
+        root.add("BetterWorldGeneration", saved);
+        GenerationConfig config = GenerationConfig.fromDynamic(new Dynamic<>(JsonOps.INSTANCE, root).get("BetterWorldGeneration"));
+        assertFalse(config.tectonicFollowsLayout());
+        assertEquals(1.5, config.oceanAmount());
+    }
+
+    @Test
+    void presetsKeepTheOtherModOptions() {
+        GenerationConfig current = GenerationConfig.VANILLA.with(WorldgenSetting.TECTONIC_TERRAIN, WorldgenSetting.MOD_KEEPS_OWN);
+        GenerationConfig applied = BuiltInPreset.ARCHIPELAGO.config().withModOptionsOf(current);
+        assertFalse(applied.tectonicFollowsLayout());
+        assertTrue(applied.sameValues(BuiltInPreset.ARCHIPELAGO.config().with(WorldgenSetting.TECTONIC_TERRAIN, WorldgenSetting.MOD_KEEPS_OWN)));
+    }
 }

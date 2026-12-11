@@ -178,7 +178,8 @@ You need Java 17, 21 and 25; Gradle downloads missing toolchains. The Gradle wra
 
 - `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
 - `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
-- CI runs the build, unit tests, smoke tests and design tests on every push to `main` and every pull request. For `v*` tags it publishes the jars on GitHub Releases and uploads them to CurseForge.
+- CI runs on every push to `main` and every pull request. Each target gets its own job, all in parallel: build, unit tests and smoke test, plus design tests on the oldest and newest Minecraft version of each loader. A last job collects the jars and checks them. For `v*` tags it then publishes the jars on GitHub Releases and uploads them to CurseForge.
+- `BWG_BUILD_ONLY=<target> ./gradlew …` includes just that target in the build, as each CI job does.
 
 ### Adding a setting
 

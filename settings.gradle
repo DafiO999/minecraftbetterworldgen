@@ -13,7 +13,15 @@ plugins {
 rootProject.name = 'better-world-generation'
 
 // Every directory in versions/ with a gradle.properties file is one build target: one Minecraft version on one loader.
-file('versions').listFiles().findAll { new File(it, 'gradle.properties').isFile() }.sort { it.name }.each { dir ->
+// BWG_BUILD_ONLY=<target> includes just that one, so CI can build and test each target in its own job without setting
+// up every other target's Minecraft.
+def only = providers.environmentVariable('BWG_BUILD_ONLY').orNull
+def targets = file('versions').listFiles().findAll { new File(it, 'gradle.properties').isFile() }
+if (only) {
+    targets = targets.findAll { it.name == only }
+    if (!targets) throw new GradleException("BWG_BUILD_ONLY=${only}: no versions/${only}/gradle.properties")
+}
+targets.sort { it.name }.each { dir ->
     include(":${dir.name}")
     project(":${dir.name}").projectDir = dir
 }

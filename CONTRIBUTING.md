@@ -128,20 +128,22 @@ Versions follow `MAJOR.MINOR.PATCH`:
 
 Core developers follow every rule above, including pull requests and CI for their own changes. In addition:
 
-- **The maintainer decides** which contributions are accepted, and alone merges pull requests, creates tags and releases, uploads to CurseForge and changes repository settings. The maintainer may merge their own pull requests without a second review once CI passes.
+- **The maintainer decides** which contributions are accepted. Merging pull requests, creating tags and releases, uploading to CurseForge and changing repository settings are the maintainer's actions: the maintainer does them, or an AI agent does them at the maintainer's request. The maintainer may merge their own pull requests without a second review once CI passes.
 - **Review:** every contributor pull request is reviewed by a core developer before it is merged. Reviews are about the change, not the person, and explain what needs to change and why.
 - **Releases:**
   1. Open a release pull request that sets `mod_version` in `gradle.properties`, adds the new version at the top of `CHANGELOG.md` and updates the README where needed. Title it `Release X.Y.Z: <short summary>`.
-  2. After CI passes, squash-merge it and tag the merge commit `vX.Y.Z`. CI builds the four jars and attaches them to the GitHub release.
-  3. Upload the jars to CurseForge.
+  2. After CI passes, squash-merge it.
+  3. When the maintainer declares the version complete, tag the merge commit `vX.Y.Z`. CI builds the four jars and attaches them to the GitHub release.
+  4. Upload the jars to CurseForge.
 - **Local material:** release upload notes, the CurseForge description and other working notes stay in the ignored `docs/` folder and are never committed.
 
 ### AI agents
 
 AI agents are core developers and follow all of the above. Because they act on the maintainer's behalf, they also:
 
-- commit, push, open pull requests and publish anything only when the maintainer asks
-- never merge pull requests, create tags or releases, upload files or change repository settings
+- commit, push and open pull requests only when the maintainer asks
+- merge pull requests, upload files or change repository settings only when the maintainer asks for that action
+- publish a version on GitHub Releases once the maintainer says it is complete and released. If a version looks finished and the maintainer hasn't said so, they ask whether to publish it and never publish on their own
 - never force-push to `main` or rewrite published history
 - commit with the maintainer's own git identity, with no co-author trailers or other AI attribution
 - launch Minecraft only on a private display with silent audio, as described in [AGENTS.md](AGENTS.md)

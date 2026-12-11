@@ -23,3 +23,6 @@ promo/
 
 # Local docs, dev notes and release material
 /docs/
+
+# Python bytecode from running the release scripts
+__pycache__/

@@ -1,131 +1,105 @@
-// Shared build logic for every Minecraft target in versions/.
-// Each target compiles the shared sources in src/ after resolving their `//#if MC ...` blocks for its version.
+// Shared build logic for every build target in versions/<minecraft>-<loader>/.
+// Each target compiles the shared sources in src/main plus its loader's sources in src/loader/<loader>, after resolving
+// their `//#if MC ...` and `//#if LOADER ...` blocks for its Minecraft version and loader. Every target makes one jar.
 plugins {
     id 'net.neoforged.moddev' version '2.0.148' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148' apply false
+    id 'net.fabricmc.fabric-loom' version '1.20.1' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.1' apply false
+    id 'net.minecraftforge.gradle' version '7.0.42' apply false
 }
 
-def activeVersion = providers.gradleProperty('active_version').get()
+def activeTarget = providers.gradleProperty('active_target').get()
 
-// ./gradlew releaseJars collects the jar of every released target into build/release.
+// Minecraft versions before 26.1 are obfuscated; Fabric builds for them compile against Mojang's names and remap the jar.
+static boolean isObfuscated(String minecraftVersion) {
+    def parts = minecraftVersion.tokenize('.').collect { it as int }
+    return parts[0] < 26
+}
+
+// ./gradlew releaseJars collects the jar of every target into build/release.
 tasks.register('releaseJars', Sync) {
     group = 'build'
-    description = 'Builds the released jars into build/release (removing stale ones).'
+    description = 'Builds the release jars into build/release (removing stale ones).'
     into layout.buildDirectory.dir('release')
 }
 
 subprojects {
-    apply plugin: 'java-library'
-    apply plugin: 'net.neoforged.moddev'
-
+    def loader = property('loader') as String
     def mcVersion = property('minecraft_version') as String
-    def isActive = mcVersion == activeVersion
-    def targetLabel = (findProperty('target_label') ?: mcVersion) as String
-    def isRelease = (findProperty('release') ?: 'false').toBoolean()
-    def jarFrom = findProperty('jar_from') as String
+    def javaVersion = property('java_version') as int
+    def isActive = project.name == activeTarget
+    def remapped = loader == 'fabric' && isObfuscated(mcVersion)
+    // Forge up to 1.20.1 runs with SRG names: ModDevGradle's legacy plugin reobfuscates the jar and writes the mixin
+    // refmap. Newer Forge runs with Mojang's names and uses ForgeGradle.
+    def usesLegacyForge = loader == 'forge' && bwg.Preprocessor.compare(bwg.Preprocessor.parseVersion(mcVersion),
+        bwg.Preprocessor.parseVersion('1.20.1')) <= 0
 
-    version = "${mod_version}+mc${targetLabel}"
+    apply plugin: 'java-library'
+    if (loader == 'neoforge') {
+        apply plugin: 'net.neoforged.moddev'
+    } else if (loader == 'fabric') {
+        apply plugin: remapped ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+    } else if (usesLegacyForge) {
+        apply plugin: 'net.neoforged.moddev.legacyforge'
+    } else if (loader == 'forge') {
+        apply plugin: 'net.minecraftforge.gradle'
+    } else {
+        throw new GradleException("Target ${project.name}: loader '${loader}' has no build setup yet")
+    }
+
+    version = "${mod_version}+mc${mcVersion}-${loader}"
     group = mod_group_id
     base.archivesName = mod_id
-
-    def javaVersion = property('java_version') as int
     java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
 
     repositories {
         mavenCentral()
     }
 
-    // The target matching `active_version` compiles src/ directly so the IDE maps it to a real classpath.
-    // Every other target compiles a preprocessed copy.
-    def preprocessMain = tasks.register('preprocessMain', bwg.PreprocessTask) {
-        source = rootProject.file('src/main/java')
-        output = layout.buildDirectory.dir('preprocessed/main/java')
-        minecraftVersion = mcVersion
+    // The active target compiles src/ directly so the IDE maps it to a real classpath; every other target compiles a
+    // preprocessed copy.
+    def preprocess = { String name, File sourceDir ->
+        tasks.register(name, bwg.PreprocessTask) {
+            source = sourceDir
+            output = layout.buildDirectory.dir("preprocessed/${name}")
+            minecraftVersion = mcVersion
+            delegate.loader = loader
+        }
     }
-    def preprocessResources = tasks.register('preprocessResources', bwg.PreprocessTask) {
-        source = rootProject.file('src/main/resources')
-        output = layout.buildDirectory.dir('preprocessed/main/resources')
-        minecraftVersion = mcVersion
-    }
-    def preprocessTest = tasks.register('preprocessTest', bwg.PreprocessTask) {
-        source = rootProject.file('src/test/java')
-        output = layout.buildDirectory.dir('preprocessed/test/java')
-        minecraftVersion = mcVersion
-    }
+    def commonJava = rootProject.file('src/main/java')
+    def loaderJava = rootProject.file("src/loader/${loader}/java")
+    def testJava = rootProject.file('src/test/java')
+    def preprocessMain = preprocess('preprocessMain', commonJava)
+    def preprocessLoader = preprocess('preprocessLoader', loaderJava)
+    def preprocessResources = preprocess('preprocessResources', rootProject.file('src/main/resources'))
+    def preprocessTest = preprocess('preprocessTest', testJava)
 
     sourceSets {
         main {
-            java.srcDirs = isActive ? [rootProject.file('src/main/java')] : [preprocessMain]
+            java.srcDirs = isActive ? [commonJava, loaderJava] : [preprocessMain, preprocessLoader]
             // Resources are always preprocessed: JSON cannot keep disabled lines as comments.
             resources.srcDirs = [preprocessResources]
         }
         test {
-            java.srcDirs = isActive ? [rootProject.file('src/test/java')] : [preprocessTest]
+            java.srcDirs = isActive ? [testJava] : [preprocessTest]
             resources.srcDirs = []
         }
     }
 
     tasks.register('activate', bwg.ActivateVersionTask) {
         group = 'versions'
-        description = "Rewrites the shared sources in src/ for Minecraft ${mcVersion} and makes it the IDE target."
-        sourceDirectories.from(rootProject.file('src/main/java'), rootProject.file('src/test/java'))
+        description = "Rewrites the sources in src/ for Minecraft ${mcVersion} on ${loader} and makes it the IDE target."
+        sourceDirectories.from(commonJava, testJava, rootProject.file('src/loader'))
         minecraftVersion = mcVersion
+        delegate.loader = loader
         def propertiesFile = rootProject.file('gradle.properties')
+        def targetName = project.name
         doLast {
-            propertiesFile.text = propertiesFile.text.replaceAll(/(?m)^active_version=.*$/, "active_version=${mcVersion}")
+            propertiesFile.text = propertiesFile.text.replaceAll(/(?m)^active_target=.*$/, "active_target=${targetName}")
             logger.lifecycle('Reload the Gradle project in your IDE to switch its classpath.')
         }
     }
-
-    neoForge {
-        version = property('neo_version')
-
-        runs {
-            // Playable runs exist only for the four released targets, so `./gradlew runClient` / `runServer` start
-            // those four. Verification-only targets just get the headless self-test below.
-            if (isRelease) {
-                client {
-                    client()
-                }
-                server {
-                    server()
-                    programArgument '--nogui'
-                }
-            }
-            // Client self-test: opens the World Generation screen, benchmarks it, screenshots it at several GUI scales and
-            // quits. On every target, since a verification target runs the same classes as the jar released for it.
-            clientSelftest {
-                client()
-                systemProperty 'betterworldgen.selftest', 'true'
-                gameDirectory = project.file('run/clientselftest')
-            }
-            // Mod page screenshots: ./gradlew :26.3:runShowcase -Pshowcase=<scenes.json> -PshowcaseScene=<name>
-            // (see client/ClientShowcase.java and scripts/showcase.sh).
-            showcase {
-                client()
-                systemProperty 'betterworldgen.showcase', (findProperty('showcase') ?: '') as String
-                systemProperty 'betterworldgen.showcase.scene', (findProperty('showcaseScene') ?: '') as String
-                gameDirectory = project.file('run/showcase')
-            }
-            // Headless smoke test used by scripts/smoke-test.sh: generates a world, logs BWG-SELFTEST lines, stops.
-            selftest {
-                server()
-                programArgument '--nogui'
-                systemProperty 'betterworldgen.selftest', 'true'
-                gameDirectory = project.file('run/selftest')
-            }
-            configureEach {
-                logLevel = org.slf4j.event.Level.INFO
-            }
-        }
-
-        mods {
-            "${mod_id}" {
-                sourceSet(sourceSets.main)
-            }
-        }
-    }
-
-    neoForge.addModdingDependenciesTo(sourceSets.test)
 
     dependencies {
         testImplementation platform('org.junit:junit-bom:5.13.4')
@@ -138,51 +112,223 @@ subprojects {
     }
 
     def replaceProperties = [
-        minecraft_version      : mcVersion,
-        minecraft_version_range: (findProperty('minecraft_version_range') ?: "[${mcVersion}]") as String,
-        neo_version_range      : (findProperty('neo_version_range') ?: "[${property('neo_version')},)") as String,
-        loader_version_range   : '[1,)',
-        mod_id                 : mod_id,
-        mod_name               : mod_name,
-        mod_license            : mod_license,
-        mod_version            : mod_version,
-        mod_icon_key           : (findProperty('mod_icon_key') ?: 'logoFile') as String,
+        minecraft_version: mcVersion,
+        java_version     : javaVersion as String,
+        mod_id           : mod_id,
+        mod_name         : mod_name,
+        mod_license      : mod_license,
+        mod_version      : mod_version,
+        mod_icon_key     : (findProperty('mod_icon_key') ?: 'logoFile') as String,
+        neo_version_range: (findProperty('neo_version_range') ?: '') as String,
+        forge_version_range: (findProperty('forge_version_range') ?: '') as String,
+        pack_format_fields: findProperty('pack_format') ? "\"pack_format\": ${property('pack_format')}"
+            : "\"min_format\": ${findProperty('pack_min_format')},\n    \"max_format\": ${findProperty('pack_max_format')}",
     ]
     def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
         inputs.properties replaceProperties
         expand replaceProperties
-        from rootProject.file('src/main/templates')
+        from rootProject.file("src/loader/${loader}/templates")
         into layout.buildDirectory.dir('generated/sources/modMetadata')
     }
     sourceSets.main.resources.srcDir generateModMetadata
-    neoForge.ideSyncTask generateModMetadata
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
         options.release = javaVersion
     }
 
-    tasks.named('jar', Jar) {
-        // Only the four released targets produce a jar; the others exist to verify that a released jar fits them.
-        enabled = isRelease
+    tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE')) {
             into 'META-INF'
         }
     }
 
-    // Targets that are not released themselves prove that a released jar also fits their Minecraft version.
-    if (jarFrom != null) {
-        def verifySharedJar = tasks.register('verifySharedJar', bwg.VerifySharedJarTask) {
-            group = 'verification'
-            description = "Checks that the Minecraft ${jarFrom} jar is binary compatible with Minecraft ${mcVersion}."
-            classes = tasks.named('compileJava').flatMap { it.destinationDirectory }
-            releasedClasses = project(":${jarFrom}").tasks.named('compileJava').flatMap { it.destinationDirectory }
-            releasedVersion = jarFrom
-            report = layout.buildDirectory.file('verify-shared-jar.txt')
+    // Development runs. Every loader gets the same task names: runClient, runServer, runClientSelftest (opens the World
+    // Generation screen, screenshots it and quits), runSelftest (headless smoke test used by scripts/smoke-test.sh) and
+    // runShowcase (mod page screenshots, see scripts/showcase.sh).
+    def showcaseFile = (findProperty('showcase') ?: '') as String
+    def showcaseScene = (findProperty('showcaseScene') ?: '') as String
+
+    if (loader == 'neoforge') {
+        neoForge {
+            version = property('neo_version')
+            runs {
+                client {
+                    client()
+                }
+                server {
+                    server()
+                    programArgument '--nogui'
+                }
+                clientSelftest {
+                    client()
+                    systemProperty 'betterworldgen.selftest', 'true'
+                    gameDirectory = project.file('run/clientselftest')
+                }
+                showcase {
+                    client()
+                    systemProperty 'betterworldgen.showcase', showcaseFile
+                    systemProperty 'betterworldgen.showcase.scene', showcaseScene
+                    gameDirectory = project.file('run/showcase')
+                }
+                selftest {
+                    server()
+                    programArgument '--nogui'
+                    systemProperty 'betterworldgen.selftest', 'true'
+                    gameDirectory = project.file('run/selftest')
+                }
+                configureEach {
+                    logLevel = org.slf4j.event.Level.INFO
+                }
+            }
+            mods {
+                "${mod_id}" {
+                    sourceSet(sourceSets.main)
+                }
+            }
         }
-        tasks.named('check') { dependsOn verifySharedJar }
+        neoForge.addModdingDependenciesTo(sourceSets.test)
+        neoForge.ideSyncTask generateModMetadata
+        rootProject.tasks.named('releaseJars', Sync) { from(tasks.named('jar')) }
     }
-    if (isRelease) {
+
+    if (loader == 'fabric') {
+        dependencies {
+            minecraft "com.mojang:minecraft:${mcVersion}"
+            if (remapped) {
+                mappings loom.officialMojangMappings()
+                modImplementation "net.fabricmc:fabric-loader:${property('fabric_loader_version')}"
+                modImplementation "net.fabricmc.fabric-api:fabric-api:${property('fabric_api_version')}"
+            } else {
+                implementation "net.fabricmc:fabric-loader:${property('fabric_loader_version')}"
+                implementation "net.fabricmc.fabric-api:fabric-api:${property('fabric_api_version')}"
+            }
+        }
+        loom {
+            runs {
+                server {
+                    programArg '--nogui'
+                }
+                clientSelftest {
+                    client()
+                    vmArg '-Dbetterworldgen.selftest=true'
+                    runDir 'run/clientselftest'
+                }
+                showcase {
+                    client()
+                    vmArg "-Dbetterworldgen.showcase=${showcaseFile}"
+                    vmArg "-Dbetterworldgen.showcase.scene=${showcaseScene}"
+                    runDir 'run/showcase'
+                }
+                selftest {
+                    server()
+                    programArg '--nogui'
+                    vmArg '-Dbetterworldgen.selftest=true'
+                    runDir 'run/selftest'
+                }
+            }
+        }
+        rootProject.tasks.named('releaseJars', Sync) { from(tasks.named(remapped ? 'remapJar' : 'jar')) }
+    }
+
+    if (usesLegacyForge) {
+        legacyForge {
+            version = "${mcVersion}-${property('forge_version')}"
+            runs {
+                client {
+                    client()
+                }
+                server {
+                    server()
+                    programArgument '--nogui'
+                }
+                clientSelftest {
+                    client()
+                    systemProperty 'betterworldgen.selftest', 'true'
+                    gameDirectory = project.file('run/clientselftest')
+                }
+                showcase {
+                    client()
+                    systemProperty 'betterworldgen.showcase', showcaseFile
+                    systemProperty 'betterworldgen.showcase.scene', showcaseScene
+                    gameDirectory = project.file('run/showcase')
+                }
+                selftest {
+                    server()
+                    programArgument '--nogui'
+                    systemProperty 'betterworldgen.selftest', 'true'
+                    gameDirectory = project.file('run/selftest')
+                }
+                configureEach {
+                    logLevel = org.slf4j.event.Level.INFO
+                }
+            }
+            mods {
+                "${mod_id}" {
+                    sourceSet(sourceSets.main)
+                }
+            }
+        }
+        mixin {
+            add sourceSets.main, 'betterworldgen.refmap.json'
+            config 'betterworldgen.mixins.json'
+        }
+        dependencies {
+            annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+        }
+        legacyForge.addModdingDependenciesTo(sourceSets.test)
+        tasks.named('jar', Jar) {
+            manifest.attributes('MixinConfigs': 'betterworldgen.mixins.json')
+        }
+        rootProject.tasks.named('releaseJars', Sync) { from(tasks.named('reobfJar')) }
+    } else if (loader == 'forge') {
+        repositories {
+            minecraft.mavenizer(it)
+            maven fg.forgeMaven
+            maven fg.minecraftLibsMaven
+        }
+        // ForgeGradle takes every run's launch settings from Forge's own 'client' and 'server' configurations, and runs
+        // with other names get none. So runSelftest, runClientSelftest and runShowcase start those two runs, set up for
+        // the requested test.
+        def aliases = [runSelftest: 'runServer', runClientSelftest: 'runClient', runShowcase: 'runClient']
+        def requested = gradle.startParameter.taskNames.collect { it.tokenize(':').last() }
+        def mode = aliases.keySet().find { requested.contains(it) }
+        minecraft {
+            if (isObfuscated(mcVersion)) mappings channel: 'official', version: mcVersion
+            runs {
+                configureEach {
+                    // Forge reads mixin configs from jar manifests; development runs load classes, not the jar.
+                    args '--mixin.config', 'betterworldgen.mixins.json'
+                }
+                register('client') {
+                    workingDir = project.layout.projectDirectory.dir(mode == 'runClientSelftest' ? 'run/clientselftest'
+                        : mode == 'runShowcase' ? 'run/showcase' : 'run')
+                    if (mode == 'runClientSelftest') systemProperty 'betterworldgen.selftest', 'true'
+                    if (mode == 'runShowcase') {
+                        systemProperty 'betterworldgen.showcase', showcaseFile
+                        systemProperty 'betterworldgen.showcase.scene', showcaseScene
+                    }
+                }
+                register('server') {
+                    workingDir = project.layout.projectDirectory.dir(mode == 'runSelftest' ? 'run/selftest' : 'run')
+                    args '--nogui'
+                    if (mode == 'runSelftest') systemProperty 'betterworldgen.selftest', 'true'
+                }
+            }
+        }
+        aliases.each { name, target ->
+            tasks.register(name) {
+                group = 'forgegradle runs'
+                description = "Runs ${target} set up for ${name}."
+                dependsOn target
+            }
+        }
+        dependencies {
+            implementation minecraft.dependency("net.minecraftforge:forge:${mcVersion}-${property('forge_version')}")
+        }
+        tasks.named('jar', Jar) {
+            manifest.attributes('MixinConfigs': 'betterworldgen.mixins.json')
+        }
         rootProject.tasks.named('releaseJars', Sync) { from(tasks.named('jar')) }
     }
 }

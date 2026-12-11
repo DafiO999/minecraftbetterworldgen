@@ -3,6 +3,7 @@ package com.dafifi.betterworldgen.client;
 import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.ServerSettings;
+import com.dafifi.betterworldgen.platform.Platform;
 import com.dafifi.betterworldgen.worldgen.PreviewSampler;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -27,8 +28,6 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Development tool for mod page screenshots, enabled with {@code -Dbetterworldgen.showcase=<scenes.json>} and
@@ -65,10 +64,10 @@ public final class ClientShowcase {
     private ClientShowcase() {}
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener(ClientShowcase::onTick);
+        Platform.get().onClientTick(ClientShowcase::onTick);
     }
 
-    private static void onTick(ClientTickEvent.Post event) {
+    private static void onTick() {
         Minecraft minecraft = Minecraft.getInstance();
         ticks++;
         try {

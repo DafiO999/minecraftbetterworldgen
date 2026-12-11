@@ -22,17 +22,27 @@ import java.util.List;
  * active branch have that prefix removed. Running the preprocessor is idempotent and never changes the number of lines,
  * so compiler errors point at the same line in the original file.
  *
- * <p>Conditions compare the target Minecraft version with {@code ==, !=, <, <=, >, >=} and can be combined with
- * {@code &&} and {@code ||} ({@code &&} binds tighter). Versions compare numerically per component, so
+ * <p>Conditions compare the target Minecraft version with {@code ==, !=, <, <=, >, >=}, or the target mod loader with
+ * {@code LOADER == fabric} / {@code LOADER != fabric} (loaders: {@code neoforge, forge, fabric}), and can be
+ * combined with {@code &&} and {@code ||} ({@code &&} binds tighter). Versions compare numerically per component, so
  * {@code 26.1 > 1.21.11}.
  */
 public final class Preprocessor {
     public static final String DISABLED = "//$$ ";
 
+    public static final java.util.Set<String> LOADERS = java.util.Set.of("neoforge", "forge", "fabric");
+
     private final int[] version;
+    private final String loader;
 
     public Preprocessor(String minecraftVersion) {
+        this(minecraftVersion, "neoforge");
+    }
+
+    public Preprocessor(String minecraftVersion, String loader) {
+        if (!LOADERS.contains(loader)) throw new IllegalArgumentException("Unknown loader " + loader);
         this.version = parseVersion(minecraftVersion);
+        this.loader = loader;
     }
 
     public String process(String source, String fileName) {
@@ -129,8 +139,16 @@ public final class Preprocessor {
 
     private boolean evaluateComparison(String term, String fileName, int line) {
         String[] parts = term.split("\\s+");
+        if (parts.length == 3 && parts[0].equals("LOADER")) {
+            if (!LOADERS.contains(parts[2])) throw new IllegalStateException(fileName + ":" + line + ": unknown loader " + parts[2]);
+            return switch (parts[1]) {
+                case "==" -> this.loader.equals(parts[2]);
+                case "!=" -> !this.loader.equals(parts[2]);
+                default -> throw new IllegalStateException(fileName + ":" + line + ": loaders only support == and !=");
+            };
+        }
         if (parts.length != 3 || !parts[0].equals("MC")) {
-            throw new IllegalStateException(fileName + ":" + line + ": expected 'MC <op> <version>' but found '" + term + "'");
+            throw new IllegalStateException(fileName + ":" + line + ": expected 'MC <op> <version>' or 'LOADER == <loader>' but found '" + term + "'");
         }
         int comparison = compare(this.version, parseVersion(parts[2]));
         return switch (parts[1]) {

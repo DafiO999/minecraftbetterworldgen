@@ -48,9 +48,11 @@ flock -u "$display_registry"
 
 printf 'Private Minecraft display %s (XAUTHORITY=%s)\n' "$DISPLAY" "$XAUTHORITY"
 cd "$project"
+# Usage: tools/hidden-client [gradle args]          runs the default target's client (BWG_TARGET, default 1.21.1-neoforge)
+#        tools/hidden-client -- <command> [args]     runs any command on the private display
 if [[ ${1:-} == -- ]]; then
     shift
     "$@"
 else
-    ./gradlew :1.21.1:runClient "$@"
+    ./gradlew ":${BWG_TARGET:-1.21.1-neoforge}:runClient" "$@"
 fi

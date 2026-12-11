@@ -14,4 +14,4 @@ Examples of what to report:
 - data a client sends that can crash or slow down a server
 - a way to read or write files outside the game's folders
 
-Include the mod, Minecraft and NeoForge versions, the steps to reproduce, and the share code or file involved. You'll get a reply within a week. Once a fix is released, the problem is described in the release notes.
+Include the mod and Minecraft versions, the mod loader and its version, the steps to reproduce, and the share code or file involved. You'll get a reply within a week. Once a fix is released, the problem is described in the release notes.

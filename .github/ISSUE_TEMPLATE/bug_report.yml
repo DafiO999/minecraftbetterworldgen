@@ -33,10 +33,20 @@ body:
       placeholder: "1.21.1"
     validations:
       required: true
-  - type: input
-    id: neoforge-version
+  - type: dropdown
+    id: loader
     attributes:
-      label: NeoForge version
+      label: Mod loader
+      options:
+        - NeoForge
+        - Forge
+        - Fabric
+    validations:
+      required: true
+  - type: input
+    id: loader-version
+    attributes:
+      label: Mod loader version
       placeholder: "21.1.265"
     validations:
       required: true

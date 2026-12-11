@@ -44,6 +44,19 @@ class PreprocessorTest {
     }
 
     @Test
+    void selectsLoaderBranches() {
+        String source = String.join("\n", "//#if LOADER == fabric", "fabric();", "//#elif LOADER == neoforge || LOADER == forge",
+            "//$$ forgeLike();", "//#else", "//$$ other();", "//#endif");
+        assertEquals(source, new Preprocessor("26.3", "fabric").process(source, "A.java"));
+        assertEquals(String.join("\n", "//#if LOADER == fabric", "//$$ fabric();", "//#elif LOADER == neoforge || LOADER == forge",
+            "forgeLike();", "//#else", "//$$ other();", "//#endif"), new Preprocessor("1.21.1", "forge").process(source, "A.java"));
+        Preprocessor forge = new Preprocessor("1.20.1", "forge");
+        assertEquals(true, forge.evaluate("LOADER != fabric && MC < 1.20.5", "A", 1));
+        assertThrows(IllegalStateException.class, () -> forge.evaluate("LOADER == quilt", "A", 1));
+        assertThrows(IllegalArgumentException.class, () -> new Preprocessor("1.21.1", "quilt"));
+    }
+
+    @Test
     void strippedOutputDropsDisabledLines() {
         String json = String.join("\n", "[", "//#if MC >= 26.3", "  \"New\",", "//#else", "  \"Old\",", "//#endif", "  \"Both\"", "]");
         assertEquals(String.join("\n", "[", "  \"Old\",", "  \"Both\"", "]"), new Preprocessor("1.21.1").processStripped(json, "a.json"));

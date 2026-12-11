@@ -1,39 +1,38 @@
 package com.dafifi.betterworldgen;
 
 import com.dafifi.betterworldgen.compat.Compat;
+import com.dafifi.betterworldgen.platform.Platform;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.logging.LogUtils;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
 
-@Mod(BetterWorldGeneration.MOD_ID)
+/**
+ * The mod's life cycle, independent of the mod loader. Each loader's entry point calls {@link #init} first and then
+ * forwards the server and command events below.
+ */
 public final class BetterWorldGeneration {
     public static final String MOD_ID = "betterworldgen";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public BetterWorldGeneration() {
-        WorldgenSetting.setLoadedMods(ModList.get()::isLoaded);
-        NeoForge.EVENT_BUS.addListener(this::onServerAboutToStart);
-        NeoForge.EVENT_BUS.addListener(this::onServerStarted);
-        NeoForge.EVENT_BUS.addListener(this::onServerStopped);
-        NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
-        if (Boolean.getBoolean("betterworldgen.selftest") && !Compat.isDedicatedServer()) {
+    private BetterWorldGeneration() {}
+
+    public static void init(Platform platform) {
+        Platform.install(platform);
+        WorldgenSetting.setLoadedMods(platform::isModLoaded);
+        if (Boolean.getBoolean("betterworldgen.selftest") && !platform.isDedicatedServer()) {
             com.dafifi.betterworldgen.client.ClientSelfTest.register();
         }
-        if (System.getProperty("betterworldgen.showcase", "").length() > 0 && !Compat.isDedicatedServer()) {
+        if (System.getProperty("betterworldgen.showcase", "").length() > 0 && !platform.isDedicatedServer()) {
             com.dafifi.betterworldgen.client.ClientShowcase.register();
         }
     }
 
-    private void onServerAboutToStart(ServerAboutToStartEvent event) {
-        GenerationConfig config = configOf(event.getServer());
-        WorldgenRuntime.activate(config, Compat.seed(event.getServer()));
+    /** Before the server loads its worlds. */
+    public static void onServerAboutToStart(MinecraftServer server) {
+        GenerationConfig config = configOf(server);
+        WorldgenRuntime.activate(config, Compat.seed(server));
         LOGGER.info("Better World Generation settings for this world: {}", config.summary());
         if (config.isLegacy() && !config.isVanilla() && !Compat.LEGACY_ALGORITHM_SUPPORTED) {
             LOGGER.warn("This world was created with Better World Generation 1.0.x. This Minecraft version rewrote the noise "
@@ -41,21 +40,21 @@ public final class BetterWorldGeneration {
         }
     }
 
-    private void onServerStarted(ServerStartedEvent event) {
+    public static void onServerStarted(MinecraftServer server) {
         GenerationConfig config = WorldgenRuntime.active().config();
         if (!config.isVanilla() && !WorldgenRuntime.overworldHooksApplied()) {
             LOGGER.warn("The Overworld does not use vanilla's continentalness noise (another world generation mod probably "
                 + "replaces it). Better World Generation's land, terrain and climate controls may have little or no effect.");
         }
-        if (Boolean.getBoolean("betterworldgen.selftest")) SelfTest.runOnServer(event.getServer());
+        if (Boolean.getBoolean("betterworldgen.selftest")) SelfTest.runOnServer(server);
     }
 
-    private void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped() {
         WorldgenRuntime.deactivate();
     }
 
-    private void onRegisterCommands(RegisterCommandsEvent event) {
-        WorldgenCommand.register(event.getDispatcher());
+    public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        WorldgenCommand.register(dispatcher);
     }
 
     public static GenerationConfig configOf(MinecraftServer server) {

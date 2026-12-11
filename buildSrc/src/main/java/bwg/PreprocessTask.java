@@ -17,7 +17,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
 
-/** Copies a source directory, resolving {@code //#if MC ...} blocks for one Minecraft version. */
+/** Copies a source directory, resolving {@code //#if MC ...} and {@code //#if LOADER ...} blocks for one build target. */
 @CacheableTask
 public abstract class PreprocessTask extends DefaultTask {
     @InputDirectory
@@ -30,12 +30,15 @@ public abstract class PreprocessTask extends DefaultTask {
     @Input
     public abstract Property<String> getMinecraftVersion();
 
+    @Input
+    public abstract Property<String> getLoader();
+
     @TaskAction
     public void run() throws IOException {
         Path source = this.getSource().get().getAsFile().toPath();
         Path output = this.getOutput().get().getAsFile().toPath();
         deleteRecursively(output);
-        transform(source, output, new Preprocessor(this.getMinecraftVersion().get()));
+        transform(source, output, new Preprocessor(this.getMinecraftVersion().get(), this.getLoader().get()));
     }
 
     static void transform(Path source, Path output, Preprocessor preprocessor) throws IOException {

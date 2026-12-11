@@ -90,7 +90,7 @@ final class PresetLibraryScreen extends BaseScreen {
             this.status = Component.translatable("betterworldgen.saved");
             this.rebuildWidgets();
         } catch (IOException exception) {
-            this.status = Component.literal(exception.getMessage()).withColor(0xFF7070);
+            this.status = Component.literal(exception.getMessage()).withStyle(style -> style.withColor(0xFF7070));
         }
     }
 
@@ -103,7 +103,7 @@ final class PresetLibraryScreen extends BaseScreen {
         String clipboard = this.minecraft.keyboardHandler.getClipboard();
         Optional<GenerationConfig> config = ShareCode.decode(clipboard);
         if (config.isEmpty()) {
-            this.status = Component.translatable("betterworldgen.code_invalid").withColor(0xFF7070);
+            this.status = Component.translatable("betterworldgen.code_invalid").withStyle(style -> style.withColor(0xFF7070));
             return;
         }
         this.parent.applyPreset(config.get());
@@ -118,7 +118,7 @@ final class PresetLibraryScreen extends BaseScreen {
             this.page = 0;
             this.rebuildWidgets();
         } catch (IOException exception) {
-            this.status = Component.literal(exception.getMessage()).withColor(0xFF7070);
+            this.status = Component.literal(exception.getMessage()).withStyle(style -> style.withColor(0xFF7070));
         }
     }
 
@@ -133,7 +133,7 @@ final class PresetLibraryScreen extends BaseScreen {
             }
             this.rebuildWidgets();
         } catch (IOException exception) {
-            this.status = Component.literal(exception.getMessage()).withColor(0xFF7070);
+            this.status = Component.literal(exception.getMessage()).withStyle(style -> style.withColor(0xFF7070));
         }
     }
 

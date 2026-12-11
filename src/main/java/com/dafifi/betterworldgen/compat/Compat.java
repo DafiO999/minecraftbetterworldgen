@@ -18,11 +18,9 @@ import net.minecraft.world.level.levelgen.RandomState;
 //#if MC >= 26.3
 //$$ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 //#endif
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 
 /**
- * Small wrappers around Minecraft and NeoForge APIs that changed between the supported versions. Keeping the version
+ * Small wrappers around Minecraft APIs that changed between the supported versions. Keeping the version
  * switches here keeps the rest of the code free of preprocessor blocks.
  */
 public final class Compat {
@@ -34,24 +32,6 @@ public final class Compat {
     //#endif
 
     private Compat() {}
-
-    /**
-     * NeoForge replaced the {@code FMLEnvironment.dist} field with {@code getDist()} for 1.21.10. Looking it up at runtime
-     * keeps one compiled jar working on both.
-     */
-    public static boolean isDedicatedServer() {
-        try {
-            Object dist;
-            try {
-                dist = FMLEnvironment.class.getMethod("getDist").invoke(null);
-            } catch (NoSuchMethodException exception) {
-                dist = FMLEnvironment.class.getField("dist").get(null);
-            }
-            return dist == Dist.DEDICATED_SERVER;
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Cannot determine the game environment", exception);
-        }
-    }
 
     /**
      * Text that copies {@code value} to the clipboard when clicked in chat. Click events became records in 1.21.5; they
@@ -76,7 +56,11 @@ public final class Compat {
     }
 
     public static String biomeName(Holder<Biome> biome) {
+        //#if MC >= 1.20.5
         return biome.getRegisteredName();
+        //#else
+        //$$ return biome.unwrapKey().map(key -> key.location().toString()).orElse("[unregistered]");
+        //#endif
     }
 
     /** The world spawn; {@code getSharedSpawnPos()} became {@code getRespawnData().pos()} in 1.21.10. Self-test only. */

@@ -30,14 +30,14 @@ Players keep the same world for months, so generation must never shift under the
 ### Every Minecraft target builds
 
 - `src/` is shared by every Minecraft version. Code that differs between versions goes in `//#if` blocks, kept mostly in `compat/Compat.java` and `client/BaseScreen.java`.
-- Commit `src/` in the form for the `active_version` in `gradle.properties` (currently 1.21.1). If you ran `./gradlew :<version>:activate` for another version, switch back before you commit.
-- A jar claims only the Minecraft versions it was tested on. Don't widen a version range without building and smoke-testing every version you add.
+- Commit `src/` in the form for the `active_target` in `gradle.properties` (currently 1.21.1-neoforge). If you ran `./gradlew :<target>:activate` for another target, switch back before you commit.
+- One jar per Minecraft version and loader: no jar covers several Minecraft versions or loaders. Don't release a target without building and smoke-testing it.
 
 ### Code
 
 - Follow the style of the code around you: 4-space indentation, clear names, small focused classes.
 - Comments explain why, not what. Document any public method or constant whose meaning isn't obvious from its name.
-- The mod requires only NeoForge. Discuss any new dependency in an issue first.
+- The mod requires only its mod loader (Fabric, Forge or NeoForge, depending on the jar) and, on Fabric, Fabric API. Discuss any new dependency in an issue first.
 - The mod runs on clients and dedicated servers. Keep client-only classes out of code that runs on the server.
 - Generation code runs for every column of every chunk. Avoid allocations and repeated work in those paths, and measure chunk time with the smoke test when you touch them.
 
@@ -113,9 +113,9 @@ Run these before you open a pull request:
 scripts/smoke-test.sh 1.21.1 highlands
 ```
 
-`build` compiles and tests every target and checks the shared jars. For generation changes, also run the smoke test on 26.3 and the design test (see [Testing](README.md#testing) in the README). Add unit tests for new logic in `WorldPlan`, `NoiseTransforms`, share codes and settings.
+`build` compiles and tests every target. For generation changes, also run the smoke test on a 26.3 target and the design test (see [Testing](README.md#testing) in the README). Add unit tests for new logic in `WorldPlan`, `NoiseTransforms`, share codes and settings.
 
-For changes to the World Generation screen, test in the client with `./gradlew :1.21.1:runClient`. Check the smallest window (320×240 at a large GUI scale) and a large one. For code inside `//#if` blocks, test both 1.21.1 and 26.3.
+For changes to the World Generation screen, test in the client with `./gradlew :1.21.1-neoforge:runClient` and at least one Fabric and one Forge target. Check the smallest window (320×240 at a large GUI scale) and a large one. For code inside `//#if` blocks, test the oldest and the newest Minecraft version of every loader the block affects (see the Download table in the README).
 
 ## Versions
 
@@ -134,7 +134,7 @@ Core developers follow every rule above, including pull requests and CI for thei
 - **Releases:**
   1. Open a release pull request that sets `mod_version` in `gradle.properties`, adds the new version at the top of `CHANGELOG.md` and updates the README where needed. Title it `Release X.Y.Z: <short summary>`.
   2. After CI passes, squash-merge it.
-  3. When the maintainer declares the version complete, tag the merge commit `vX.Y.Z`. CI builds the four jars, publishes them on GitHub Releases and uploads them to CurseForge, each with this version's changelog section. It checks the tag, the changelog and the CurseForge tags before publishing anything.
+  3. When the maintainer declares the version complete, tag the merge commit `vX.Y.Z`. CI builds a jar for every Minecraft version and loader in the README's Download table, publishes them on GitHub Releases and uploads them to CurseForge, each with this version's changelog section. It checks the tag, the changelog and the CurseForge tags before publishing anything.
 - **Local material:** release upload notes, the CurseForge description and other working notes stay in the ignored `docs/` folder and are never committed.
 
 ### AI agents

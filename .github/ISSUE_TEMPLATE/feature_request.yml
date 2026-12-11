@@ -1,0 +1,28 @@
+name: Feature request
+description: A new setting, preset, Minecraft version or compatibility with another mod.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do
+      description: The world you want to make or the problem you have, rather than the setting you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How the mod could help. Screenshots of similar terrain in the game are welcome.
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods involved
+      description: For compatibility requests, the mod's name, version and link.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true

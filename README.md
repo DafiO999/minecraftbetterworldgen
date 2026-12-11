@@ -13,19 +13,19 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/river-valley.jpg" alt="A wide river winding between forested hills and snowy peaks" width="100%">
+  <img src="images/screenshots/river-valley.jpg" alt="A wide river winding between forested hills and snowy peaks" width="100%">
 </p>
 
 Your world stays seed-based. The mod doesn't paste in terrain: it steers the large-scale inputs vanilla already uses (continentalness and erosion), and Minecraft still builds the terrain, caves, rivers, surface and biomes from them. Planned mountain ranges become real vanilla mountains with mountain biomes, and the land between them stays ordinary plains, forests and hills.
 
 <table>
   <tr>
-    <td><img src="docs/images/extreme-peaks.jpg" alt="Jagged snow-covered peaks"></td>
-    <td><img src="docs/images/badlands-canyons.jpg" alt="Badlands canyons cut by water"></td>
+    <td><img src="images/screenshots/extreme-peaks.jpg" alt="Jagged snow-covered peaks"></td>
+    <td><img src="images/screenshots/badlands-canyons.jpg" alt="Badlands canyons cut by water"></td>
   </tr>
   <tr>
-    <td><img src="docs/images/jungle-islands.jpg" alt="Jungle islands with sandbars"></td>
-    <td><img src="docs/images/snowy-range.jpg" alt="A snowy mountain range rising out of a forest"></td>
+    <td><img src="images/screenshots/jungle-islands.jpg" alt="Jungle islands with sandbars"></td>
+    <td><img src="images/screenshots/snowy-range.jpg" alt="A snowy mountain range rising out of a forest"></td>
   </tr>
 </table>
 
@@ -178,9 +178,17 @@ Saving, presets, share codes, sliders, typed values and randomization pick it up
 3. If its classes match an existing jar, set `jar_from=<that version>` and widen that jar's `minecraft_version_range`; `./gradlew check` verifies it. Otherwise set `release=true` and give it its own range.
 4. Run `scripts/smoke-test.sh <version> highlands`.
 
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start, and report security problems as described in [SECURITY.md](SECURITY.md).
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## AI disclosure
+
+The mod is developed with the help of AI tools. Every screenshot on this page was taken in the game.
 
 ## License
 

@@ -8,9 +8,6 @@ out/
 src/generated/resources/.cache/
 
 
-# Built jars are published as GitHub/CurseForge releases, not committed
-release/**/*.jar
-
 # Videos (promo material) are not kept in git
 *.mp4
 *.mkv
@@ -23,3 +20,6 @@ versions/*/logs/
 
 # Promo material (videos, screenshots, local-path index) lives outside git
 promo/
+
+# Local docs, dev notes and release material
+/docs/

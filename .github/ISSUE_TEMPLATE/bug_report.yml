@@ -1,0 +1,83 @@
+name: Bug report
+description: Something doesn't work, crashes or generates wrong terrain.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a new world with the Archipelago preset
+        2. Fly to X 1200, Z -400
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Better World Generation version
+      placeholder: "1.4.0"
+    validations:
+      required: true
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft version
+      placeholder: "1.21.1"
+    validations:
+      required: true
+  - type: input
+    id: neoforge-version
+    attributes:
+      label: NeoForge version
+      placeholder: "21.1.265"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where it happens
+      options:
+        - Single player
+        - Dedicated server
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: share-code
+    attributes:
+      label: Share code and seed
+      description: Run `/betterworldgen info` in the world to see its share code.
+      placeholder: "BWG2.… seed 12345"
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: Especially world generation mods such as Terralith, Biomes O' Plenty or Tectonic.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or crash report
+      description: Paste `logs/latest.log` or the crash report, or upload it to https://mclo.gs and paste the link.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: For terrain problems, a screenshot with the F3 coordinates visible helps most.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: The bug still happens on the latest version of the mod.
+          required: true

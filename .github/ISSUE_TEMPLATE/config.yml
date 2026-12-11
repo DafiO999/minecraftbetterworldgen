@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/DafiO999/minecraftbetterworldgen/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.
+  - name: Download on CurseForge
+    url: https://www.curseforge.com/minecraft/mc-mods/better-world-generation
+    about: The latest release and all past versions.

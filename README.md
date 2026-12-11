@@ -13,19 +13,27 @@
 </p>
 
 <p align="center">
-  <img src="images/screenshots/river-valley.jpg" alt="A wide river winding between forested hills and snowy peaks" width="100%">
+  <img src="images/screenshots/snowbound-fjord.jpg" alt="A snow-capped cliff plateau above forested islands and a winding fjord" width="100%">
 </p>
 
 Your world stays seed-based. The mod doesn't paste in terrain: it steers the large-scale inputs vanilla already uses (continentalness and erosion), and Minecraft still builds the terrain, caves, rivers, surface and biomes from them. Planned mountain ranges become real vanilla mountains with mountain biomes, and the land between them stays ordinary plains, forests and hills.
 
+<p align="center">
+  <img src="images/screenshots/world-generation-screen.jpg" alt="The World Generation screen with the Region layout: continent settings on the left, a live map of five planned continents on the right" width="100%">
+</p>
+
 <table>
   <tr>
-    <td><img src="images/screenshots/extreme-peaks.jpg" alt="Jagged snow-covered peaks"></td>
-    <td><img src="images/screenshots/badlands-canyons.jpg" alt="Badlands canyons cut by water"></td>
+    <td><img src="images/screenshots/alpine-amphitheater.jpg" alt="A lake ringed by sheer snow-capped cliffs"></td>
+    <td><img src="images/screenshots/badlands-reef.jpg" alt="A badlands island with terracotta cliffs, sand spits and turquoise shallows"></td>
   </tr>
   <tr>
-    <td><img src="images/screenshots/jungle-islands.jpg" alt="Jungle islands with sandbars"></td>
-    <td><img src="images/screenshots/snowy-range.jpg" alt="A snowy mountain range rising out of a forest"></td>
+    <td><img src="images/screenshots/jungle-island-chain.jpg" alt="Jungle islands around a shallow lagoon"></td>
+    <td><img src="images/screenshots/needle-cliff-islands.jpg" alt="Sheer stone sea stacks rising out of the ocean"></td>
+  </tr>
+  <tr>
+    <td><img src="images/screenshots/river-around-the-mesa.jpg" alt="Rivers winding between badlands mesas, seen from above"></td>
+    <td><img src="images/screenshots/emerald-narrows.jpg" alt="A river winding through a forested valley between cliffs"></td>
   </tr>
 </table>
 
@@ -40,7 +48,7 @@ Your world stays seed-based. The mod doesn't paste in terrain: it steers the lar
 - **Planned layouts:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement with the same options.
 - **Mountains:** up to 20 ranges per continent, their length and width, highland plateaus and hilliness. Natural worlds can add these planned ranges on top of Minecraft's own mountains.
 
-### Advanced (vanilla noise adjustments)
+### Advanced tabs
 - **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency and width.
 - **Terrain:** mountain amount, height and size, roughness, erosion, peak ridges.
 - **Climate & Biomes:** temperature, humidity, climate region size.
@@ -79,23 +87,6 @@ Each jar declares exactly these Minecraft versions, so NeoForge refuses to load 
 
 Extreme settings can produce unusual terrain, so check the preview first.
 
-### Other world generation mods
-
-| Mod | What Better World Generation changes |
-|---|---|
-| Terralith | Layout, terrain and climate. Terralith's biomes, its craters and calderas included, fill your layout. |
-| Biomes O' Plenty and other TerraBlender biome mods | Everything; their biomes follow your layout and climate. |
-| Tectonic | Layout, mountain ranges, land and river settings, roughness and climate. Tectonic keeps its own ocean depth, mountain height and peaks. |
-
-With Tectonic installed, an **Other Mods** tab lets you choose for each world how the two combine:
-
-- *Follow Layout* (default) builds Tectonic's land, mountains and rivers on your layout and settings.
-- *Tectonic's Terrain* keeps Tectonic's own land. Then only roughness, beach width and climate apply, and the other settings are greyed out.
-
-Worlds created before this option keep Tectonic's own terrain, so no seams appear. On a dedicated server, set `tectonic_terrain` in `server.json` to `0` (follow layout) or `1` (Tectonic's terrain).
-
-Mods that replace the Overworld in other ways may ignore some settings. The preview always shows what will generate.
-
 ### Dedicated servers
 
 On first start the server writes `config/betterworldgen/server.json`, which lists every setting and its range. Set `preset` to a built-in preset id or a share code, and optionally override single values in `settings`:
@@ -116,6 +107,25 @@ Only newly created worlds read this file. Existing worlds keep the settings save
 ### Worlds created with 1.0.x
 
 Worlds created with mod version 1.0.x keep generating new chunks with their original algorithm, so no seams appear. New worlds use the current algorithm, which fixes flattened continentalness, slow chunk generation at low roughness and inland seas from lowered mountains. Minecraft 26.3 removed the noise system the old algorithm depended on, so on 26.3 those worlds switch to the current algorithm and a warning is logged.
+
+## Compatibility
+
+Better World Generation works in single player and on dedicated servers. It changes only the Overworld; the Nether and the End stay vanilla. It works alongside other world generation mods instead of replacing them:
+
+| Mod | What Better World Generation changes |
+|---|---|
+| Terralith | Layout, terrain and climate. Terralith's biomes, its craters and calderas included, fill your layout. |
+| Biomes O' Plenty and other TerraBlender biome mods | Everything; their biomes follow your layout and climate. |
+| Tectonic | Layout, mountain ranges, land and river settings, roughness and climate. Tectonic keeps its own ocean depth, mountain height and peaks. |
+
+With Tectonic installed, an **Other Mods** tab lets you choose for each world how the two combine:
+
+- *Follow Layout* (default) builds Tectonic's land, mountains and rivers on your layout and settings.
+- *Tectonic's Terrain* keeps Tectonic's own land. Then only roughness, beach width and climate apply, and the other settings are greyed out.
+
+Worlds created before this option keep Tectonic's own terrain, so no seams appear. On a dedicated server, set `tectonic_terrain` in `server.json` to `0` (follow layout) or `1` (Tectonic's terrain).
+
+Mods that replace the Overworld in other ways may ignore some settings. The preview always shows what will generate.
 
 ## Building from source
 

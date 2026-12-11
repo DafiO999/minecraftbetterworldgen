@@ -95,6 +95,7 @@ The mod is developed with the help of AI tools, and you may use them too.
   - screenshots taken in the game for anything visible
   - the issue it closes, for example `Fixes #12`
 - Keep each pull request to one topic. Open it as a draft if you want early feedback.
+- Update `README.md` in the same pull request when your change adds or changes something it describes, such as a setting, a supported version or compatibility with another mod. New screenshots follow the [Images](#images) rules.
 - Don't change `mod_version` or add a release section to `CHANGELOG.md`; core developers do both when releasing. The player-facing summary in your description is what goes into the changelog.
 - CI must pass: the build, unit tests, smoke tests and design tests on every released target.
 - Answer review comments by pushing new commits. Don't force-push while a review is in progress unless a reviewer asks you to rebase.

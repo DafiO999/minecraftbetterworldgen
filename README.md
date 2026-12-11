@@ -171,7 +171,7 @@ You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper
 
 - `scripts/smoke-test.sh <minecraft-version> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
 - `scripts/design-test.sh <version[,version…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
-- CI runs the build, unit tests, smoke tests and design tests on every push to `main` and every pull request, and attaches the jars to GitHub releases for `v*` tags.
+- CI runs the build, unit tests, smoke tests and design tests on every push to `main` and every pull request, For `v*` tags it publishes the jars on GitHub Releases and uploads them to CurseForge.
 
 ### Adding a setting
 

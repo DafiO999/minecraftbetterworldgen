@@ -4,6 +4,7 @@ import com.dafifi.betterworldgen.BuiltInPreset;
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -52,6 +53,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     private static final int GRAY = 0xFFA0A0A0;
     private static final int DESIGNER_COLOR = 0xFF5B9BE6;
     private static final int ADVANCED_COLOR = 0xFF8A8A8A;
+    private static final int OTHER_MODS_COLOR = 0xFF6FBF5A;
     private static final int CHANGED_COLOR = 0xFFFFD25A;
     private static final int PANEL_COLOR = 0x66000000;
 
@@ -66,11 +68,11 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     private Layout layout;
     private int[] designerTabs = new int[2];
     private int[] advancedTabs = new int[2];
+    private int[] modTabs = new int[2];
     private int[] selectedTab = new int[2];
     private List<FormattedCharSequence> hintLines = List.of();
     private int hintY;
-    private WorldgenSetting captionSetting;
-    private int captionY;
+    private final List<Caption> captions = new ArrayList<>();
     private int rowSpacing = MIN_ROW_SPACING;
     private int rowsWidth;
     private int contentHeight;
@@ -87,8 +89,6 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     private PresetRepository.NamedPreset noticePreset;
     private List<FormattedCharSequence> noticeLines = List.of();
     private boolean noticeHighlighted;
-    private double captionValue = Double.NaN;
-    private Component caption;
     private int scaleSpan = -1;
     private int scaleWidth = -1;
     private Component scaleText;
@@ -100,6 +100,19 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
 
     /** The icon box at the start of a setting's row, showing what its value does. */
     private record IconSlot(WorldgenSetting setting, int x, int rowY, boolean dimmed) {}
+
+    /** The line above a choice setting that names it and its current choice; the text is cached per value. */
+    private static final class Caption {
+        final WorldgenSetting setting;
+        final int y;
+        double value = Double.NaN;
+        Component text;
+
+        Caption(WorldgenSetting setting, int y) {
+            this.setting = setting;
+            this.y = y;
+        }
+    }
 
     /** An icon drawn over a button, {@code offsetX} from its left edge. */
     private record Decoration(AbstractWidget widget, int[] icon, int offsetX) {}
@@ -120,7 +133,9 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         this.iconSlots.clear();
         this.decorations.clear();
         this.selectedSegments.clear();
+        this.captions.clear();
         this.noticeConfig = null;
+        if (!this.category.isAvailable()) this.category = WorldgenSetting.Category.LAYOUT;
         this.layout = this.computeLayout();
         this.initTabs();
         this.initSettings();
@@ -180,9 +195,15 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     // ---- Tabs ----
 
     private void initTabs() {
-        WorldgenSetting.Category[] categories = WorldgenSetting.Category.values();
+        WorldgenSetting.Category[] categories = Arrays.stream(WorldgenSetting.Category.values())
+            .filter(WorldgenSetting.Category::isAvailable).toArray(WorldgenSetting.Category[]::new);
         int count = categories.length;
-        int available = this.width - 2 * MARGIN - TAB_GROUP_GAP - TAB_SPACING * (count - 2);
+        int groups = 1;
+        for (int i = 1; i < count; i++) {
+            if (tabGroup(categories[i]) != tabGroup(categories[i - 1])) groups++;
+        }
+        int gaps = TAB_GROUP_GAP * (groups - 1) + TAB_SPACING * (count - groups);
+        int available = this.width - 2 * MARGIN - gaps;
         Component[] labels = new Component[count];
         int[] natural = new int[count];
         int sum = 0;
@@ -201,7 +222,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
                 labelled[i] = true;
             }
         } else {
-            int selected = this.category.ordinal();
+            int selected = Arrays.asList(categories).indexOf(this.category);
             for (int i = 0; i < count; i++) widths[i] = ICON_TAB_WIDTH;
             int room = available - ICON_TAB_WIDTH * (count - 1);
             if (room >= natural[selected]) {
@@ -209,17 +230,19 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
                 labelled[selected] = true;
             }
         }
-        int total = TAB_GROUP_GAP + TAB_SPACING * (count - 2);
+        int total = gaps;
         for (int width : widths) total += width;
         int x = (this.width - total) / 2;
         int y = this.layout.tabY();
         this.designerTabs = new int[] {Integer.MAX_VALUE, 0};
         this.advancedTabs = new int[] {Integer.MAX_VALUE, 0};
+        this.modTabs = new int[] {Integer.MAX_VALUE, 0};
         for (int i = 0; i < count; i++) {
             WorldgenSetting.Category value = categories[i];
-            if (i > 0) x += value.isDesigner() != categories[i - 1].isDesigner() ? TAB_GROUP_GAP : TAB_SPACING;
-            Component tooltip = value.isDesigner() ? labels[i]
-                : Component.translatable("betterworldgen.advanced").append(": ").append(labels[i]);
+            if (i > 0) x += tabGroup(value) != tabGroup(categories[i - 1]) ? TAB_GROUP_GAP : TAB_SPACING;
+            // Each tab explains what it changes, so the names can stay short.
+            Component tooltip = (tabGroup(value) == 1 ? Component.translatable("betterworldgen.advanced").append(": ").append(labels[i])
+                : labels[i].copy()).append("\n").append(Component.translatable(value.translationKey() + ".tooltip"));
             Button tab = this.iconButton(x, y, widths[i], WorldgenIcons.category(value), labelled[i] ? labels[i] : null,
                 ignored -> {
                     this.category = value;
@@ -228,7 +251,11 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
                 }, tooltip);
             tab.active = value != this.category;
             this.addRenderableWidget(tab);
-            int[] group = value.isDesigner() ? this.designerTabs : this.advancedTabs;
+            int[] group = switch (tabGroup(value)) {
+                case 0 -> this.designerTabs;
+                case 1 -> this.advancedTabs;
+                default -> this.modTabs;
+            };
             group[0] = Math.min(group[0], x);
             group[1] = Math.max(group[1], x + widths[i]);
             if (value == this.category) this.selectedTab = new int[] {x, x + widths[i]};
@@ -236,20 +263,36 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         }
     }
 
+    /** The group a tab belongs to: 0 designer, 1 Advanced, 2 other mods. */
+    private static int tabGroup(WorldgenSetting.Category category) {
+        if (category.isDesigner()) return 0;
+        return category == WorldgenSetting.Category.OTHER_MODS ? 2 : 1;
+    }
+
     // ---- Settings list ----
 
     private void initSettings() {
         Layout l = this.layout;
         List<WorldgenSetting> settings = this.visibleSettings();
-        boolean reroll = this.category == WorldgenSetting.Category.LAYOUT && this.config.isDesigned();
-        boolean hint = this.category.isDesigner() && !this.config.isDesigned();
+        boolean reroll = this.config.isDesigned() ? this.category == WorldgenSetting.Category.LAYOUT
+            : this.config.hasPlannedMountains() && this.category == WorldgenSetting.Category.MOUNTAINS;
+        String hintKey = this.config.isDesigned() ? null : switch (this.category) {
+            case LAYOUT -> "betterworldgen.natural_hint";
+            case MOUNTAINS -> this.config.hasPlannedMountains() ? null : "betterworldgen.mountains_hint";
+            default -> null;
+        };
+        boolean hint = hintKey != null;
         int bodyHeight = l.bodyBottom() - l.bodyTop();
-        this.hintLines = hint ? this.font.split(Component.translatable("betterworldgen.classic_hint"), l.listWidth() - 8) : List.of();
+        this.hintLines = hint ? this.font.split(Component.translatable(hintKey), l.listWidth() - 8) : List.of();
         int hintHeight = hint ? 6 + this.hintLines.size() * 10 : 0;
         int rowCount = settings.size() + (reroll ? 1 : 0);
         int captions = 0;
+        // Choices are measured at the narrowest the list can get (with a scrollbar), so the row count stays the same.
+        int choiceWidth = l.listWidth() - SCROLLBAR_WIDTH - 2 - ICON_BOX - 3;
         for (WorldgenSetting setting : settings) {
-            if (setting.format() == WorldgenSetting.Format.CHOICE) captions += CHOICE_CAPTION;
+            if (setting.format() != WorldgenSetting.Format.CHOICE) continue;
+            captions += CHOICE_CAPTION;
+            rowCount += this.choiceRows(setting, choiceWidth) - 1;
         }
         int extra = hintHeight + captions;
         int fitting = rowCount <= 0 ? MIN_ROW_SPACING : (bodyHeight - extra + (MIN_ROW_SPACING - ROW_HEIGHT)) / rowCount;
@@ -263,17 +306,17 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         int valueX = right - VALUE_BOX_WIDTH;
         int sliderWidth = valueX - 3 - controlX;
         int y = l.bodyTop();
-        this.captionSetting = null;
         for (WorldgenSetting setting : settings) {
-            boolean replaced = this.config.isDesigned() && setting.isReplacedByDesigner();
+            String inactive = this.inactiveReason(setting);
+            boolean replaced = inactive != null;
             if (setting.format() == WorldgenSetting.Format.CHOICE) {
                 // A caption names the setting and its current choice; the segments below may only show icons.
-                this.captionSetting = setting;
-                this.captionY = y;
+                this.captions.add(new Caption(setting, y));
                 y += CHOICE_CAPTION;
                 this.iconSlots.add(new IconSlot(setting, l.listX(), y, replaced));
-                this.addChoiceSegments(setting, controlX, y, right - controlX);
-                y += this.rowSpacing;
+                int choiceRows = this.choiceRows(setting, choiceWidth);
+                this.addChoiceSegments(setting, controlX, y, right - controlX, inactive, choiceRows);
+                y += this.rowSpacing * choiceRows;
                 continue;
             }
             this.iconSlots.add(new IconSlot(setting, l.listX(), y, replaced));
@@ -288,10 +331,10 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
                 ? "betterworldgen.value_box.percent" : "betterworldgen.value_box.bias",
                 setting.formatEditable(setting.min()), setting.formatEditable(setting.max()))));
             if (replaced) {
-                // The layout plan decides this; the slider stays visible but disabled so the tab keeps its shape.
+                // The layout plan or another mod decides this; the slider stays visible but disabled so the tab keeps its shape.
                 slider.active = false;
                 box.setEditable(false);
-                slider.setTooltip(Tooltip.create(Component.translatable("betterworldgen.advanced.replaced")));
+                slider.setTooltip(Tooltip.create(Component.translatable(inactive)));
             }
             Row row = new Row(setting, slider, box);
             box.setResponder(text -> this.onValueTyped(row, text));
@@ -301,21 +344,36 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
             y += this.rowSpacing;
         }
         if (reroll) {
-            Component label = Component.translatable("betterworldgen.reroll");
+            String key = this.config.isDesigned() ? "betterworldgen.reroll" : "betterworldgen.reroll_ranges";
+            Component label = Component.translatable(key);
             Button button = this.iconButton(l.listX(), y, this.rowsWidth, WorldgenIcons.action(WorldgenIcons.Action.RANDOMIZE),
                 this.fits(this.rowsWidth, label) ? label : null, ignored -> this.rerollLayout(),
-                Component.translatable("betterworldgen.reroll.tooltip"));
+                Component.translatable(key + ".tooltip"));
             this.place(button, y, y);
             y += this.rowSpacing;
         }
         this.hintY = y - (this.rowSpacing - ROW_HEIGHT) + 6;
     }
 
-    /** A choice setting as one button per value, each showing the value's icon; the chosen one is pressed in. */
-    private void addChoiceSegments(WorldgenSetting setting, int x, int y, int width) {
+    /** Why a setting does nothing with the current settings and mods (a translation key), or {@code null} when it applies. */
+    private String inactiveReason(WorldgenSetting setting) {
+        if (!this.config.hasEffect(setting)) {
+            return this.config.tectonicFollowsLayout() ? "betterworldgen.other_mods.tectonic_own" : "betterworldgen.other_mods.tectonic_keeps";
+        }
+        if (this.config.isDesigned() && setting.isReplacedByDesigner()) return "betterworldgen.advanced.replaced";
+        return null;
+    }
+
+    /**
+     * A choice setting as one button per value, each showing the value's icon (World Shape) or its name; the chosen one
+     * is pressed in. When {@code inactive} names a reason, the setting does nothing right now and every button is disabled.
+     */
+    private void addChoiceSegments(WorldgenSetting setting, int x, int y, int width, String inactive, int rows) {
+        boolean icons = setting == WorldgenSetting.WORLD_SHAPE;
         int first = (int) setting.min();
         int count = (int) setting.max() - first + 1;
-        int each = (width - TAB_SPACING * (count - 1)) / count;
+        int columns = (count + rows - 1) / rows;
+        int each = (width - TAB_SPACING * (columns - 1)) / columns;
         boolean iconsAndText = true;
         boolean textOnly = true;
         for (int i = 0; i < count; i++) {
@@ -324,21 +382,46 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
             textOnly &= this.font.width(name) + 8 <= each;
         }
         int current = (int) Math.round(this.config.get(setting));
+        int rowTop = y;
         for (int i = 0; i < count; i++) {
             int value = first + i;
+            int column = i % columns;
+            y = rowTop + i / columns * this.rowSpacing;
             Component name = Component.translatable(setting.choiceKey(value));
-            Component tooltip = Component.translatable(setting.translationKey()).append(": ").append(name)
-                .append("\n").append(Component.translatable(setting.translationKey() + ".tooltip"));
-            int bx = x + i * (each + TAB_SPACING);
-            int bw = i == count - 1 ? x + width - bx : each;
+            // Each choice explains itself: what it does, not just what the setting is.
+            Component tooltip = name.copy().append("\n").append(Component.translatable(setting.choiceKey(value) + ".tooltip"));
+            if (inactive != null) tooltip = Component.translatable(inactive);
+            int bx = x + column * (each + TAB_SPACING);
+            int bw = column == columns - 1 ? x + width - bx : each;
             Button.OnPress press = ignored -> this.setConfig(this.config.with(setting, value));
-            Button button = !iconsAndText && textOnly
+            Button button = !icons || !iconsAndText && textOnly
                 ? Button.builder(name, press).bounds(bx, y, bw, ROW_HEIGHT).tooltip(Tooltip.create(tooltip)).build()
                 : this.iconButton(bx, y, bw, WorldgenIcons.shape(value), iconsAndText ? name : null, press, tooltip);
-            button.active = value != current;
+            button.active = value != current && inactive == null;
             if (value == current) this.selectedSegments.add(button);
             this.place(button, y, y);
         }
+    }
+
+    /**
+     * Rows a choice setting takes: one, or two when the names of its choices only fit with half as many per row (so
+     * every choice keeps its name rather than becoming a bare icon).
+     */
+    private int choiceRows(WorldgenSetting setting, int width) {
+        int first = (int) setting.min();
+        int count = (int) setting.max() - first + 1;
+        if (count < 4 || this.choiceNamesFit(setting, width, count)) return 1;
+        return this.choiceNamesFit(setting, width, (count + 1) / 2) ? 2 : 1;
+    }
+
+    private boolean choiceNamesFit(WorldgenSetting setting, int width, int columns) {
+        int each = (width - TAB_SPACING * (columns - 1)) / columns;
+        boolean icons = setting == WorldgenSetting.WORLD_SHAPE;
+        for (int value = (int) setting.min(); value <= (int) setting.max(); value++) {
+            Component name = Component.translatable(setting.choiceKey(value));
+            if (icons ? !this.fits(each, name) : this.font.width(name) + 8 > each) return false;
+        }
+        return true;
     }
 
     private void place(AbstractWidget widget, int baseY, int rowY) {
@@ -406,7 +489,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         Component presetName = Component.translatable(this.selectedPreset.translationKey());
         this.footerButton(x, y, each, WorldgenIcons.Action.DONE, CommonComponents.GUI_DONE, null, null, ignored -> this.onClose());
         this.footerButton(x + step, y, each, WorldgenIcons.Action.RESET, Component.translatable("betterworldgen.reset"), null, null,
-            ignored -> this.setConfig(GenerationConfig.VANILLA));
+            ignored -> this.applyPreset(GenerationConfig.VANILLA));
         this.footerButton(x + step * 2, y, each, WorldgenIcons.Action.RANDOMIZE, Component.translatable("betterworldgen.randomize"),
             null, null, ignored -> this.randomize());
         this.footerButton(x + step * 3, y, each, WorldgenIcons.Action.PRESETS, Component.translatable("betterworldgen.saved_presets"),
@@ -417,7 +500,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
             Component.translatable("betterworldgen.built_in.tooltip"), ignored -> {
                 BuiltInPreset[] presets = BuiltInPreset.values();
                 this.selectedPreset = presets[(this.selectedPreset.ordinal() + 1) % presets.length];
-                this.setConfig(this.selectedPreset.config());
+                this.applyPreset(this.selectedPreset.config());
             });
     }
 
@@ -468,8 +551,9 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         List<WorldgenSetting> visible = new ArrayList<>();
         int shape = this.config.worldShape();
         for (WorldgenSetting setting : this.category.settings()) {
-            if (setting == WorldgenSetting.LAYOUT_SEED) continue;
-            if (setting.isDesigner() && !this.config.isDesigned() && setting != WorldgenSetting.WORLD_SHAPE) continue;
+            if (setting == WorldgenSetting.LAYOUT_SEED || !setting.isAvailable()) continue;
+            // A Natural world shows only the layout choice and, when planned mountains are on, the mountain options.
+            if (setting.isDesigner() && !this.config.uses(setting)) continue;
             boolean endless = shape == WorldgenSetting.SHAPE_ENDLESS;
             if (endless && (setting == WorldgenSetting.WORLD_SIZE || setting == WorldgenSetting.CONTINENT_COUNT)) continue;
             if (!endless && setting == WorldgenSetting.OCEAN_GAP) continue;
@@ -515,6 +599,11 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     public void setConfig(GenerationConfig config) {
         this.updateConfig(config);
         this.rebuildWidgets();
+    }
+
+    /** Applies a preset or share code but keeps the choices for other installed mods, which presets are not about. */
+    public void applyPreset(GenerationConfig config) {
+        this.setConfig(config.withModOptionsOf(this.config));
     }
 
     private void onSliderChanged(GenerationConfig config) {
@@ -585,11 +674,11 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         GenerationConfig randomized = designed ? GenerationConfig.VANILLA.with(WorldgenSetting.WORLD_SHAPE, this.config.worldShape())
             : GenerationConfig.VANILLA;
         for (WorldgenSetting setting : WorldgenSetting.all()) {
-            if (setting == WorldgenSetting.WORLD_SHAPE || setting.isDesigner() != designed) continue;
+            if (setting == WorldgenSetting.WORLD_SHAPE || setting.isDesigner() != designed || setting.isModOption()) continue;
             double normalized = 0.08 + random.nextDouble() * 0.84;
             randomized = randomized.with(setting, setting.denormalize(normalized));
         }
-        this.setConfig(randomized);
+        this.applyPreset(randomized);
     }
 
     @Override
@@ -647,6 +736,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         }
         canvas.fill(this.designerTabs[0], strip, this.designerTabs[1], strip + 2, DESIGNER_COLOR);
         canvas.fill(this.advancedTabs[0], strip, this.advancedTabs[1], strip + 2, ADVANCED_COLOR);
+        if (this.modTabs[0] < this.modTabs[1]) canvas.fill(this.modTabs[0], strip, this.modTabs[1], strip + 2, OTHER_MODS_COLOR);
         canvas.fill(this.selectedTab[0], strip, this.selectedTab[1], strip + 2, WHITE);
 
         for (Decoration decoration : this.decorations) {
@@ -670,16 +760,16 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
             canvas.fill(x + 1, y + 1, x + ICON_BOX - 1, y + ICON_BOX - 1, 0xFF000000);
             canvas.icon(WorldgenIcons.setting(slot.setting(), value), x + 2, y + 2, 1, slot.dimmed());
         }
-        if (this.captionSetting != null) {
-            int y = this.captionY - this.scroll;
-            if (y >= l.bodyTop() && this.rowVisible(this.captionY + CHOICE_CAPTION)) {
-                double value = this.config.get(this.captionSetting);
-                if (this.caption == null || value != this.captionValue) {
-                    this.captionValue = value;
-                    this.caption = Component.translatable(this.captionSetting.translationKey()).append(": ")
-                        .append(Component.translatable(this.captionSetting.choiceKey(value)));
+        for (Caption caption : this.captions) {
+            int y = caption.y - this.scroll;
+            if (y >= l.bodyTop() && this.rowVisible(caption.y + CHOICE_CAPTION)) {
+                double value = this.config.get(caption.setting);
+                if (caption.text == null || value != caption.value) {
+                    caption.value = value;
+                    caption.text = Component.translatable(caption.setting.translationKey()).append(": ")
+                        .append(Component.translatable(caption.setting.choiceKey(value)));
                 }
-                canvas.text(this.caption, l.listX() + 1, y + 1, WHITE);
+                canvas.text(caption.text, l.listX() + 1, y + 1, WHITE);
             }
         }
         for (int i = 0; i < this.hintLines.size(); i++) {

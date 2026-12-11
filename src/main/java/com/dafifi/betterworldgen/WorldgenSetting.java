@@ -2,6 +2,7 @@ package com.dafifi.betterworldgen;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * Every user-facing generation control. Adding a setting only needs a new constant here, its translation keys and the
@@ -20,6 +21,8 @@ public enum WorldgenSetting {
     ISLANDS("islands", 21, Category.LAYOUT, 0.0, 3.0, 0.3, Format.PERCENT, 0.01),
     LAKES("lakes", 22, Category.LAYOUT, 0.0, 3.0, 0.3, Format.PERCENT, 0.01),
     LAYOUT_SEED("layout_seed", 23, Category.LAYOUT, 0, 99999, 0, Format.COUNT, 1),
+    /** Natural layout only: Minecraft's own mountains, or planned ranges added on Minecraft's land. */
+    PLANNED_MOUNTAINS("planned_mountains", 30, Category.MOUNTAINS, 0, 1, 0, Format.CHOICE, 1),
     MOUNTAIN_RANGES("mountain_ranges", 24, Category.MOUNTAINS, 0, 20, 2, Format.COUNT, 1),
     RANGE_LENGTH("range_length", 25, Category.MOUNTAINS, 100, 16000, 1500, Format.BLOCKS, 50),
     RANGE_WIDTH("range_width", 26, Category.MOUNTAINS, 50, 3000, 350, Format.BLOCKS, 25),
@@ -41,13 +44,26 @@ public enum WorldgenSetting {
     PEAKS("peaks", 14, Category.TERRAIN, 0.2, 4.0, 1.0, Format.PERCENT),
     TEMPERATURE("temperature", 7, Category.CLIMATE, -2.0, 2.0, 0.0, Format.BIAS),
     HUMIDITY("humidity", 8, Category.CLIMATE, -2.0, 2.0, 0.0, Format.BIAS),
-    CLIMATE_REGION_SIZE("climate_region_size", 9, Category.CLIMATE, 0.1, 6.0, 1.0, Format.PERCENT);
+    CLIMATE_REGION_SIZE("climate_region_size", 9, Category.CLIMATE, 0.1, 6.0, 1.0, Format.PERCENT),
+
+    // Other world generation mods: how Better World Generation combines with them. Only shown when the mod is installed.
+    TECTONIC_TERRAIN("tectonic_terrain", 29, Category.OTHER_MODS, 0, 1, 0, Format.CHOICE, 1, "tectonic", 1);
 
     /** World shapes, the values of {@link #WORLD_SHAPE}. */
     public static final int SHAPE_CLASSIC = 0;
     public static final int SHAPE_ENDLESS = 1;
     public static final int SHAPE_AREA = 2;
     public static final int SHAPE_ISLAND_MAP = 3;
+
+    /** Values of {@link #PLANNED_MOUNTAINS}. */
+    public static final int MOUNTAINS_NATURAL = 0;
+    public static final int MOUNTAINS_PLANNED = 1;
+
+    /** Values of the other-mod settings: Better World Generation's layout drives the mod, or the mod keeps its own. */
+    public static final int MOD_FOLLOWS_LAYOUT = 0;
+    public static final int MOD_KEEPS_OWN = 1;
+
+    private static Predicate<String> loadedMods = mod -> false;
 
     private static final List<WorldgenSetting> ALL = List.of(values());
     private static final WorldgenSetting[] BY_CODE = new WorldgenSetting[64];
@@ -61,7 +77,8 @@ public enum WorldgenSetting {
 
     public enum Category {
         LAYOUT("layout", true), MOUNTAINS("mountains", true),
-        LAND_WATER("land_water", false), TERRAIN("terrain", false), CLIMATE("climate", false);
+        LAND_WATER("land_water", false), TERRAIN("terrain", false), CLIMATE("climate", false),
+        OTHER_MODS("other_mods", false);
 
         private final String id;
         private final boolean designer;
@@ -85,6 +102,11 @@ public enum WorldgenSetting {
             if (this.settings == null) this.settings = ALL.stream().filter(setting -> setting.category == this).toList();
             return this.settings;
         }
+
+        /** Whether the screen shows this category: the other-mods tab only when one of its mods is installed. */
+        public boolean isAvailable() {
+            return this != OTHER_MODS || this.settings().stream().anyMatch(WorldgenSetting::isAvailable);
+        }
     }
 
     public enum Format { PERCENT, BIAS, COUNT, BLOCKS, CHOICE }
@@ -97,12 +119,23 @@ public enum WorldgenSetting {
     private final double vanilla;
     private final Format format;
     private final double step;
+    /** The mod this setting is about, or {@code null} for settings that always apply. */
+    private final String requiredMod;
+    /** The value for worlds saved before this setting existed, so they keep generating the way they did. */
+    private final double previousBehaviour;
 
     WorldgenSetting(String id, int code, Category category, double min, double max, double vanilla, Format format) {
         this(id, code, category, min, max, vanilla, format, 0.01);
     }
 
     WorldgenSetting(String id, int code, Category category, double min, double max, double vanilla, Format format, double step) {
+        this(id, code, category, min, max, vanilla, format, step, null, vanilla);
+    }
+
+    WorldgenSetting(String id, int code, Category category, double min, double max, double vanilla, Format format, double step,
+        String requiredMod, double previousBehaviour) {
+        this.requiredMod = requiredMod;
+        this.previousBehaviour = previousBehaviour;
         this.id = id;
         this.code = code;
         this.category = category;
@@ -138,6 +171,26 @@ public enum WorldgenSetting {
     public double vanilla() { return this.vanilla; }
     public Format format() { return this.format; }
     public double step() { return this.step; }
+
+    /** Called once at startup with a check for installed mods, which decides which other-mod settings are shown. */
+    public static void setLoadedMods(Predicate<String> isLoaded) {
+        loadedMods = isLoaded;
+    }
+
+    /** Whether this setting has anything to do in this game: always, except other-mod settings without their mod. */
+    public boolean isAvailable() {
+        return this.requiredMod == null || loadedMods.test(this.requiredMod);
+    }
+
+    /** Settings about another world generation mod, which only say how the two combine. */
+    public boolean isModOption() {
+        return this.category == Category.OTHER_MODS;
+    }
+
+    /** The value for a world saved before this setting existed. */
+    public double previousBehaviour() {
+        return this.previousBehaviour;
+    }
 
     /** Settings that are part of the world designer rather than the Advanced noise adjustments. */
     public boolean isDesigner() {

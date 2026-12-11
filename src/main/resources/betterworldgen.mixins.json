@@ -9,10 +9,9 @@
     "DensityCompilerStateMixin",
     "NoiseRouterMixin",
 //#else
+    "ClimateSamplerMixin",
     "HolderHolderMixin",
-    "MultiNoiseBiomeSourceMixin",
     "NoiseChunkMixin",
-    "SpawnFinderMixin",
     "RandomStateMixin",
     "SplineCoordinateMixin",
 //#endif

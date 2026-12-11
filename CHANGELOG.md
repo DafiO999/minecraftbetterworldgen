@@ -1,3 +1,17 @@
+# 1.4.0
+
+## World Generation screen
+- Natural worlds (formerly *Classic*) can now have planned mountain ranges: set **Mountains** to *Planned Ranges* in the Mountains tab. The ranges and highlands rise on Minecraft's own land, which keeps its own mountains, coasts and oceans.
+- Clearer names and descriptions: World Shape is now **Layout** with *Natural*, *Endless*, *Region* (formerly *Designed Area*) and *Island Map*. Every tab and every choice explains what it does when you point at it.
+
+## Other world generation mods
+- Tectonic: new **Other Mods** tab, shown when Tectonic is installed, to choose per world how the two combine. By default Tectonic's land, mountains and rivers now follow the layout, the mountain ranges and the land and river settings. *Tectonic's Terrain* keeps Tectonic's own land instead; the settings that then do nothing are greyed out. Dedicated servers set `tectonic_terrain` in `server.json`. Worlds created before this option keep Tectonic's own terrain.
+- Biomes O' Plenty and other TerraBlender biome mods: biomes now follow the planned land and oceans, and Temperature, Humidity, Climate Region Size and Beach Width work with them. Before, their biomes ignored the land-shape and climate settings, putting land biomes in planned oceans.
+- Terralith: ocean and land biomes no longer drift off the coastlines when Ocean Amount or Continent Size is changed.
+- Tectonic: with *Tectonic's Terrain*, the land-shape settings no longer put ocean biomes on Tectonic's land.
+- On Minecraft 26.3, the climate settings no longer change Nether biomes.
+- Worlds without other world generation mods generate exactly as before.
+
 # 1.3.0
 
 ## World Generation screen

@@ -17,6 +17,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -43,16 +44,27 @@ public final class SelfTest {
 
     static void runOnServer(MinecraftServer server) {
         try {
-            MixinEnvironment.getCurrentEnvironment().audit();
-            log("mixins", "applied");
+            try {
+                MixinEnvironment.getCurrentEnvironment().audit();
+                log("mixins", "applied");
+            } catch (RuntimeException | Error exception) {
+                // Other mods installed for compatibility checks may ship client-only mixins that cannot load on a
+                // dedicated server. Report it and carry on: this mod's own mixins fail on load if their targets change.
+                log("mixins", "audit_failed " + exception.getMessage());
+            }
             ServerLevel level = server.overworld();
             ChunkGenerator generator = level.getChunkSource().getGenerator();
             GenerationConfig config = WorldgenRuntime.active().config();
             log("config", config.summary());
             log("hooks", Boolean.toString(WorldgenRuntime.overworldHooksApplied()));
+            //#if MC >= 26.3
+            //$$ log("climate_hooks", "overworld=" + climateHooks(generator) + " nether=" + climateHooks(server.getLevel(Level.NETHER)
+                //$$ .getChunkSource().getGenerator()));
+            //#endif
             ColumnSource world = worldColumns(level, generator);
             log("world", measure(world, config));
             checkPreviewMatchesWorld(server, generator, world, config);
+            checkNetherIsVanilla(server);
 
             BlockPos spawn = Compat.spawnPos(level);
             int spawnHeight = generator.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, level,
@@ -167,6 +179,58 @@ public final class SelfTest {
             heightMismatches == 0 && biomeMismatches == 0 ? "ok" : "MISMATCH", n * n, heightMismatches, biomeMismatches, example));
     }
 
+    //#if MC >= 26.3
+    //$$ /** Whether the climate controls apply to a generator's noise router. */
+    //$$ private static boolean climateHooks(ChunkGenerator generator) {
+        //$$ return generator instanceof NoiseBasedChunkGenerator noise
+            //$$ && com.dafifi.betterworldgen.worldgen.OverworldHooks.hasOverworldClimate(noise.generatorSettings().value().noiseRouter());
+    //$$ }
+    //#endif
+
+    /**
+     * Only the Overworld may change. Compares the running Nether's biomes with the biomes a Vanilla noise router of the
+     * same seed places there, sampled at several heights.
+     */
+    private static void checkNetherIsVanilla(MinecraftServer server) {
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether == null || !(nether.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
+            log("nether_match", "unavailable");
+            return;
+        }
+        Climate.Sampler world = Compat.climateSampler(nether.getChunkSource().randomState());
+        RandomState vanillaState;
+        WorldgenRuntime.State previous = WorldgenRuntime.threadOverride();
+        WorldgenRuntime.setThreadOverride(WorldgenRuntime.State.VANILLA);
+        try {
+            vanillaState = Compat.createRandomState(generator.generatorSettings().value(), server.registryAccess(), Compat.seed(server));
+        } finally {
+            WorldgenRuntime.setThreadOverride(previous);
+        }
+        Climate.Sampler vanilla = Compat.climateSampler(vanillaState);
+        int columns = 0;
+        int mismatches = 0;
+        String example = "";
+        for (int gx = 0; gx < GRID; gx++) {
+            for (int gz = 0; gz < GRID; gz++) {
+                int x = QuartPos.fromBlock((gx - GRID / 2) * SPACING / 2);
+                int z = QuartPos.fromBlock((gz - GRID / 2) * SPACING / 2);
+                int y = QuartPos.fromBlock(16 + (gx + gz) % 6 * 16);
+                String actual = Compat.biomeName(Compat.biomeAt(generator.getBiomeSource(), x, y, z, world));
+                String expected = Compat.biomeName(Compat.biomeAt(generator.getBiomeSource(), x, y, z, vanilla));
+                columns++;
+                if (!actual.equals(expected)) {
+                    mismatches++;
+                    if (example.isEmpty()) {
+                        example = String.format(Locale.ROOT, " first=%d,%d world=%s vanilla=%s", QuartPos.toBlock(x),
+                            QuartPos.toBlock(z), actual, expected);
+                    }
+                }
+            }
+        }
+        log("nether_match", String.format(Locale.ROOT, "%s columns=%d biome_mismatches=%d%s", mismatches == 0 ? "ok" : "MISMATCH",
+            columns, mismatches, example));
+    }
+
     private static int spacing(GenerationConfig config) {
         return config.isDesigned() && config.worldShape() != WorldgenSetting.SHAPE_ENDLESS
             ? (int) Math.ceil(config.get(WorldgenSetting.WORLD_SIZE) * 1.1 / GRID) : SPACING;
@@ -179,6 +243,13 @@ public final class SelfTest {
         boolean[][] landGrid = new boolean[GRID][GRID];
         int land = 0;
         int mountains = 0;
+        // Biomes that contradict the terrain under them: an ocean biome on dry land, or a land biome on a deep seabed.
+        // Vanilla has a few of each (islands, deep lakes); many more mean biomes and terrain follow different layouts.
+        int oceanOnLand = 0;
+        int landInSea = 0;
+        // Biomes added by other mods (any namespace but minecraft): their share of land columns and how many kinds.
+        int modLand = 0;
+        java.util.Set<String> modKinds = new java.util.HashSet<>();
         double sum = 0;
         Map<String, Integer> biomes = new HashMap<>();
         for (int gx = 0; gx < GRID; gx++) {
@@ -189,6 +260,12 @@ public final class SelfTest {
                 int height = column.height();
                 String name = column.biome();
                 boolean isLand = height >= 63 || name.contains("river");
+                boolean oceanBiome = name.contains("ocean");
+                if (oceanBiome && height >= 66) oceanOnLand++;
+                if (!oceanBiome && !name.contains("river") && height <= 50) landInSea++;
+                boolean modBiome = !name.startsWith("minecraft:");
+                if (modBiome) modKinds.add(name);
+                if (modBiome && isLand) modLand++;
                 if (isLand) land++;
                 if (height >= 120) mountains++;
                 landGrid[gx][gz] = isLand;
@@ -199,9 +276,10 @@ public final class SelfTest {
         StringBuilder top = new StringBuilder();
         biomes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4)
             .forEach(entry -> top.append(entry.getKey()).append(':').append(entry.getValue()).append(','));
-        return String.format(Locale.ROOT, "land=%.3f mean=%.1f mountains=%.3f landmasses=%d grid=%d biomes=%s",
+        return String.format(Locale.ROOT,
+            "land=%.3f mean=%.1f mountains=%.3f landmasses=%d grid=%d ocean_on_land=%d land_in_sea=%d mod_land=%.3f mod_kinds=%d biomes=%s",
             land / (double) (GRID * GRID), sum / (GRID * GRID), mountains / (double) Math.max(1, land),
-            landmasses(landGrid, 4), spacing, top);
+            landmasses(landGrid, 4), spacing, oceanOnLand, landInSea, modLand / (double) Math.max(1, land), modKinds.size(), top);
     }
 
     /** Separate land regions of at least {@code minimum} grid cells (4-connected). */

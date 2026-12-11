@@ -52,7 +52,7 @@ final class PresetLibraryScreen extends BaseScreen {
             Map.Entry<String, GenerationConfig> entry = this.presets.get(first + row);
             int y = 80 + row * 25;
             this.addRenderableWidget(Button.builder(Component.literal(entry.getKey()), ignored -> {
-                this.parent.setConfig(entry.getValue());
+                this.parent.applyPreset(entry.getValue());
                 BaseScreen.show(this.parent);
             }).bounds(contentStart, y, presetWidth, 20).build());
             boolean isDefault = this.defaultPresetName.filter(entry.getKey()::equals).isPresent();
@@ -106,7 +106,7 @@ final class PresetLibraryScreen extends BaseScreen {
             this.status = Component.translatable("betterworldgen.code_invalid").withColor(0xFF7070);
             return;
         }
-        this.parent.setConfig(config.get());
+        this.parent.applyPreset(config.get());
         BaseScreen.show(this.parent);
     }
 

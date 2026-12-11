@@ -3,6 +3,7 @@ package com.dafifi.betterworldgen;
 import com.dafifi.betterworldgen.compat.Compat;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -17,6 +18,7 @@ public final class BetterWorldGeneration {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public BetterWorldGeneration() {
+        WorldgenSetting.setLoadedMods(ModList.get()::isLoaded);
         NeoForge.EVENT_BUS.addListener(this::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopped);

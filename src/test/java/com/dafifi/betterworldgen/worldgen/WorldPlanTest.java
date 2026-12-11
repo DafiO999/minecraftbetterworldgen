@@ -56,6 +56,44 @@ class WorldPlanTest {
     }
 
     @Test
+    void naturalWorldsCanAddPlannedRangesOnMinecraftsLand() {
+        GenerationConfig config = GenerationConfig.VANILLA.with(WorldgenSetting.PLANNED_MOUNTAINS, WorldgenSetting.MOUNTAINS_PLANNED);
+        assertTrue(config.hasPlannedMountains());
+        WorldPlan plan = WorldPlan.of(config, SEED);
+        assertTrue(plan != null);
+        int ranges = 0;
+        int plain = 0;
+        for (int x = -9000; x <= 9000; x += 96) {
+            for (int z = -9000; z <= 9000; z += 96) {
+                WorldPlan.Sample s = plan.sample(x, z);
+                double mountain = s.mountain;
+                boolean untouched = s.mountain == 0.0 && s.foothill == 0.0 && s.highland == 0.0;
+                // Minecraft's oceans stay oceans, even under a range.
+                assertEquals(-0.6, plan.continentalness(x, z, -0.6), 1e-9);
+                if (mountain > 0.95) {
+                    ranges++;
+                    assertTrue(plan.continentalness(x, z, 0.2) > 0.5, "a range raises inland terrain");
+                    assertTrue(plan.erosion(x, z, 0.4) < -0.8, "a range makes the land mountainous");
+                } else if (untouched) {
+                    plain++;
+                    assertEquals(0.2, plan.continentalness(x, z, 0.2), 1e-9);
+                    assertEquals(0.4, plan.erosion(x, z, 0.4), 1e-9);
+                }
+            }
+        }
+        assertTrue(ranges > 20, "ranges found: " + ranges);
+        assertTrue(plain > ranges, "most of the land stays Minecraft's own");
+    }
+
+    @Test
+    void plannedMountainsOnlyApplyToNaturalWorlds() {
+        GenerationConfig designed = area(4, 1500).with(WorldgenSetting.PLANNED_MOUNTAINS, WorldgenSetting.MOUNTAINS_PLANNED);
+        assertTrue(!designed.hasPlannedMountains());
+        assertEquals(WorldPlan.of(area(4, 1500), SEED).continentalness(100, 200, 0.1),
+            new WorldPlan(designed, SEED).continentalness(100, 200, 0.1), 1e-12);
+    }
+
+    @Test
     void classicWorldsHaveNoPlan() {
         assertNull(WorldPlan.of(GenerationConfig.VANILLA, SEED));
         assertNull(WorldPlan.of(BuiltInPreset.ALPINE.config(), SEED));
@@ -180,5 +218,39 @@ class WorldPlanTest {
             assertTrue(Double.isFinite(sum));
             assertTrue(ms < 3000, "plan building and 20,000 columns took " + ms + " ms for " + config);
         }
+    }
+
+    @Test
+    void tectonicFollowsThePlanWithoutItsOwnIslands() {
+        GenerationConfig config = area(2, 1200).with(WorldgenSetting.WORLD_SHAPE, WorldgenSetting.SHAPE_ISLAND_MAP)
+            .with(WorldgenSetting.MOUNTAIN_RANGES, 2);
+        WorldPlan plan = new WorldPlan(config, SEED);
+        int land = 0;
+        for (int x = -6000; x <= 6000; x += 64) {
+            for (int z = -6000; z <= 6000; z += 64) {
+                double tectonic = 0.3 * Math.sin(x * 0.001) - 0.6;
+                double value = plan.tectonicContinentalness(x, z, tectonic);
+                assertTrue(value >= -0.5, "below -0.5 Tectonic would raise its own islands: " + value);
+                WorldPlan.Sample s = plan.sample(x, z);
+                if (s.land > 0.3) {
+                    land++;
+                    assertTrue(value > -0.11, "planned land is Tectonic land: " + value);
+                }
+                double erosion = plan.tectonicErosion(x, z, -0.7);
+                assertTrue(erosion <= 0, "the sign is kept");
+                if (s.mountain > 0.99) assertEquals(0.0, erosion, 0.02, "ranges are where Tectonic builds mountains");
+                if (s.land > 0.1 && s.mountain == 0 && s.foothill == 0 && s.highland == 0) {
+                    assertTrue(Math.abs(plan.tectonicErosion(x, z, 0.01)) >= 0.2, "no mountains between ranges");
+                }
+            }
+        }
+        assertTrue(land > 100);
+    }
+
+    @Test
+    void tectonicGeneratesNormallyOutsideADesignedArea() {
+        WorldPlan plan = new WorldPlan(area(2, 1200), SEED);
+        assertEquals(-0.7, plan.tectonicContinentalness(30000, 30000, -0.7), 1e-9);
+        assertEquals(0.05, plan.tectonicErosion(30000, 30000, 0.05), 1e-9);
     }
 }

@@ -24,6 +24,7 @@ public final class GenerationConfig {
     private final int algorithm;
     private final boolean vanilla;
     private final boolean designed;
+    private final boolean plannedMountains;
     private final boolean landShapeVanilla;
     private final boolean mountainsVanilla;
     private final boolean weirdnessVanilla;
@@ -39,8 +40,11 @@ public final class GenerationConfig {
         }
         this.values = values;
         this.algorithm = algorithm;
-        this.vanilla = !this.designed && allVanilla(values, WorldgenSetting.all().stream()
-            .filter(setting -> !setting.isDesigner()).toArray(WorldgenSetting[]::new));
+        this.plannedMountains = !this.designed
+            && Math.round(values[WorldgenSetting.PLANNED_MOUNTAINS.ordinal()]) == WorldgenSetting.MOUNTAINS_PLANNED;
+        // The other-mod options only say how to combine with another mod, so on their own they change nothing.
+        this.vanilla = !this.designed && !this.plannedMountains && allVanilla(values, WorldgenSetting.all().stream()
+            .filter(setting -> !setting.isDesigner() && !setting.isModOption()).toArray(WorldgenSetting[]::new));
         this.landShapeVanilla = allVanilla(values, WorldgenSetting.OCEAN_AMOUNT, WorldgenSetting.CONTINENT_SIZE);
         this.mountainsVanilla = allVanilla(values, WorldgenSetting.MOUNTAIN_AMOUNT, WorldgenSetting.MOUNTAIN_HEIGHT,
             WorldgenSetting.MOUNTAIN_SIZE);
@@ -102,12 +106,55 @@ public final class GenerationConfig {
     /** Whether the world designer is used (a world shape other than Classic is chosen). */
     public boolean isDesigned() { return this.designed; }
     public int worldShape() { return (int) Math.round(this.get(WorldgenSetting.WORLD_SHAPE)); }
+    /** Whether a Natural (Classic) world adds planned mountain ranges on Minecraft's own land. */
+    public boolean hasPlannedMountains() { return this.plannedMountains; }
+    /** Whether a plan is used at all: a designed layout, or planned mountains on a Natural world. */
+    public boolean hasPlan() { return this.designed || this.plannedMountains; }
+
+    /**
+     * Whether a designer setting is used by this config: every one in a designed layout; in a Natural world only the
+     * shape, the planned-mountains choice and, when that is on, the Mountains tab. Advanced settings are always used.
+     */
+    public boolean uses(WorldgenSetting setting) {
+        if (!setting.isDesigner()) return true;
+        if (setting == WorldgenSetting.PLANNED_MOUNTAINS) return !this.designed;
+        if (this.designed || setting == WorldgenSetting.WORLD_SHAPE) return true;
+        return this.plannedMountains
+            && (setting.category() == WorldgenSetting.Category.MOUNTAINS || setting == WorldgenSetting.LAYOUT_SEED);
+    }
     public boolean isLandShapeVanilla() { return this.landShapeVanilla; }
     public boolean areMountainsVanilla() { return this.mountainsVanilla; }
     public boolean isWeirdnessVanilla() { return this.weirdnessVanilla; }
 
     public boolean isVanilla(WorldgenSetting setting) {
         return setting.isVanilla(this.get(setting));
+    }
+
+    /** Whether the layout and terrain settings drive Tectonic's land (otherwise Tectonic keeps its own terrain). */
+    public boolean tectonicFollowsLayout() {
+        return Math.round(this.get(WorldgenSetting.TECTONIC_TERRAIN)) == WorldgenSetting.MOD_FOLLOWS_LAYOUT;
+    }
+
+    /** This config with the other-mod options of {@code other}, e.g. to keep them when a preset is applied. */
+    public GenerationConfig withModOptionsOf(GenerationConfig other) {
+        GenerationConfig config = this;
+        for (WorldgenSetting setting : WorldgenSetting.Category.OTHER_MODS.settings()) config = config.with(setting, other.get(setting));
+        return config;
+    }
+
+    /**
+     * Whether a setting changes anything with the installed world generation mods. Tectonic shapes the land itself: when
+     * it keeps its own terrain only roughness, beaches and climate apply, and even when it follows the layout it has its
+     * own ocean depth, mountain height and peaks.
+     */
+    public boolean hasEffect(WorldgenSetting setting) {
+        if (!WorldgenSetting.TECTONIC_TERRAIN.isAvailable() || setting.isModOption()) return true;
+        if (setting == WorldgenSetting.OCEAN_DEPTH || setting == WorldgenSetting.MOUNTAIN_HEIGHT || setting == WorldgenSetting.PEAKS) {
+            return false;
+        }
+        if (this.tectonicFollowsLayout()) return true;
+        return setting == WorldgenSetting.TERRAIN_ROUGHNESS || setting == WorldgenSetting.BEACH_WIDTH
+            || setting.category() == WorldgenSetting.Category.CLIMATE;
     }
 
     /** Whether the final terrain density needs the per-block wrapper at all. */
@@ -132,7 +179,7 @@ public final class GenerationConfig {
         if (dynamic.result().isEmpty()) return VANILLA;
         GenerationConfig config = VANILLA.withAlgorithm(dynamic.get("Version").asInt(ALGORITHM_LEGACY));
         for (WorldgenSetting setting : WorldgenSetting.all()) {
-            config = config.with(setting, dynamic.get(setting.id()).asDouble(setting.vanilla()));
+            config = config.with(setting, dynamic.get(setting.id()).asDouble(setting.previousBehaviour()));
         }
         return config;
     }
@@ -142,7 +189,7 @@ public final class GenerationConfig {
         if (this.vanilla) return "Vanilla";
         StringJoiner joiner = new StringJoiner(", ");
         for (WorldgenSetting setting : WorldgenSetting.all()) {
-            if (setting.isDesigner() && !this.designed) continue;
+            if (!this.uses(setting) || !setting.isAvailable()) continue;
             if (!this.isVanilla(setting)) joiner.add(setting.id() + "=" + setting.formatDisplay(this.get(setting)));
         }
         return joiner + String.format(Locale.ROOT, " (algorithm %d)", this.algorithm);

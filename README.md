@@ -32,20 +32,20 @@ Your world stays seed-based. The mod doesn't paste in terrain: it steers the lar
 ## Features
 
 ### World designer
-- **World shape**
-  - **Endless:** the layout continues forever.
-  - **Designed area:** 1,024 to 65,536 blocks across, with normal generation outside it.
-  - **Island map:** the designed area surrounded by endless ocean.
-  - **Classic:** no layout plan, only the Advanced noise adjustments.
-- **Layout:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement with the same options.
-- **Mountains:** up to 20 ranges per continent, their length and width, highland plateaus and hilliness.
+- **Layout:** who decides where land and oceans go.
+  - **Natural:** Minecraft places the land, tuned with the Advanced tabs.
+  - **Endless:** your planned continents repeat forever.
+  - **Region:** your continents fill a square 1,024 to 65,536 blocks across, with normal land outside it.
+  - **Island map:** the same square surrounded by endless ocean.
+- **Planned layouts:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement with the same options.
+- **Mountains:** up to 20 ranges per continent, their length and width, highland plateaus and hilliness. Natural worlds can add these planned ranges on top of Minecraft's own mountains.
 
 ### Advanced (vanilla noise adjustments)
 - **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency and width.
 - **Terrain:** mountain amount, height and size, roughness, erosion, peak ridges.
 - **Climate & Biomes:** temperature, humidity, climate region size.
 
-Every Advanced control has an exact **Vanilla** value. A Classic world with everything at Vanilla generates exactly like vanilla.
+Every Advanced control has an exact **Vanilla** value. A Natural world with everything at Vanilla generates exactly like vanilla.
 
 ### Preview and tools
 - A live, zoomable map of the real terrain and biomes for your seed. It shows a rough map almost instantly, then fills in detail outward from spawn.
@@ -74,10 +74,27 @@ Each jar declares exactly these Minecraft versions, so NeoForge refuses to load 
 ## Usage
 
 1. Open **Create New World**, go to the **World** tab and select **World Generation…** below **Bonus Chest**.
-2. Pick a world shape or a preset, adjust the settings and check the preview.
+2. Pick a layout or a preset, adjust the settings and check the preview.
 3. Select **Done**, then create the world.
 
-The mod works best with vanilla Overworld generation. Other mods or data packs that replace it may conflict, and extreme settings can produce unusual terrain, so check the preview first.
+Extreme settings can produce unusual terrain, so check the preview first.
+
+### Other world generation mods
+
+| Mod | What Better World Generation changes |
+|---|---|
+| Terralith | Layout, terrain and climate. Terralith's biomes, its craters and calderas included, fill your layout. |
+| Biomes O' Plenty and other TerraBlender biome mods | Everything; their biomes follow your layout and climate. |
+| Tectonic | Layout, mountain ranges, land and river settings, roughness and climate. Tectonic keeps its own ocean depth, mountain height and peaks. |
+
+With Tectonic installed, an **Other Mods** tab lets you choose for each world how the two combine:
+
+- *Follow Layout* (default) builds Tectonic's land, mountains and rivers on your layout and settings.
+- *Tectonic's Terrain* keeps Tectonic's own land. Then only roughness, beach width and climate apply, and the other settings are greyed out.
+
+Worlds created before this option keep Tectonic's own terrain, so no seams appear. On a dedicated server, set `tectonic_terrain` in `server.json` to `0` (follow layout) or `1` (Tectonic's terrain).
+
+Mods that replace the Overworld in other ways may ignore some settings. The preview always shows what will generate.
 
 ### Dedicated servers
 

@@ -18,6 +18,9 @@ class NoiseTransformsTest {
             assertEquals(value, NoiseTransforms.erosion(value, V), 1e-12);
             assertEquals(value, NoiseTransforms.offset(value, V), 1e-12);
             assertEquals(value, NoiseTransforms.beachContinentalness(value, V), 1e-12);
+            assertEquals(value, NoiseTransforms.tectonicErosion(value, V), 1e-12);
+            assertEquals(value, NoiseTransforms.tectonicRidges(value, V), 1e-12);
+            assertEquals(Math.max(-1.0, value), NoiseTransforms.tectonicContinentalness(value, V), 1e-12);
         }
         assertEquals(0.0, NoiseTransforms.oceanBias(V));
     }
@@ -74,6 +77,17 @@ class NoiseTransformsTest {
             double result = function.applyAsDouble(value);
             assertTrue(result >= previous - 1e-12, label + " not monotonic at " + value);
             previous = result;
+        }
+    }
+
+    @Test
+    void tectonicErosionMovesAwayFromItsMountainsWithMoreErosion() {
+        GenerationConfig eroded = V.with(WorldgenSetting.EROSION, 1.0);
+        GenerationConfig mountainous = V.with(WorldgenSetting.MOUNTAIN_AMOUNT, 2.0);
+        for (double value = -0.9; value <= 0.9; value += 0.05) {
+            assertTrue(Math.abs(NoiseTransforms.tectonicErosion(value, eroded)) > Math.abs(value));
+            assertTrue(Math.abs(NoiseTransforms.tectonicErosion(value, mountainous)) <= Math.abs(value));
+            assertTrue(NoiseTransforms.tectonicErosion(value, eroded) * value >= 0, "the sign is kept");
         }
     }
 }

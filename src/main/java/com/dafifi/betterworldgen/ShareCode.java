@@ -22,7 +22,7 @@ public final class ShareCode {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         for (WorldgenSetting setting : WorldgenSetting.all()) {
             if (config.isVanilla(setting)) continue;
-            if (setting.isDesigner() && !config.isDesigned()) continue;
+            if (!config.uses(setting)) continue;
             writeVarInt(bytes, setting.code());
             long value = Math.round(config.get(setting) * 100.0);
             writeVarInt(bytes, (value << 1) ^ (value >> 63));

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Takes the mod page screenshots: for each scene in a scenes file, starts a fullscreen client that creates the world,
 # moves a spectator camera to each of the scene's cameras and screenshots it (see client/ClientShowcase.java).
-# Usage: scripts/showcase.sh <scenes.json> [minecraft-version] [scene ...]
+# Usage: scripts/showcase.sh <scenes.json> [target, e.g. 26.3-neoforge] [scene ...]
 # Screenshots land next to the scenes file as <scene>-<camera>.png.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scenes="$(realpath "$1")"
-version="${2:-26.3}"
+version="${2:-26.3-neoforge}"
 shift $(( $# >= 2 ? 2 : 1 ))
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then

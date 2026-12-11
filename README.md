@@ -7,8 +7,8 @@
 <p align="center">
   <a href="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml"><img alt="Build" src="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml/badge.svg"></a>
   <a href="https://www.curseforge.com/minecraft/mc-mods/better-world-generation"><img alt="CurseForge" src="https://img.shields.io/badge/CurseForge-download-F16436?logo=curseforge&logoColor=white"></a>
-  <img alt="Minecraft 1.21 – 26.3" src="https://img.shields.io/badge/Minecraft-1.21%20%E2%80%93%2026.3-62B47A">
-  <img alt="NeoForge" src="https://img.shields.io/badge/loader-NeoForge-E68C37">
+  <img alt="Minecraft 1.20.1 – 26.3" src="https://img.shields.io/badge/Minecraft-1.20.1%20%E2%80%93%2026.3-62B47A">
+  <img alt="Fabric, Forge and NeoForge" src="https://img.shields.io/badge/loader-Fabric%20%7C%20Forge%20%7C%20NeoForge-E68C37">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
@@ -68,16 +68,21 @@ Settings are saved per world in `level.dat`. Only the Overworld changes; the Net
 
 ## Download
 
-Get the mod from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/better-world-generation/files/all) or from this repository's [Releases](https://github.com/DafiO999/minecraftbetterworldgen/releases). It requires [NeoForge](https://neoforged.net/).
+Get the mod from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/better-world-generation/files/all) or from this repository's [Releases](https://github.com/DafiO999/minecraftbetterworldgen/releases). Pick the jar for your Minecraft version and mod loader: [Fabric](https://fabricmc.net/), [Forge](https://files.minecraftforge.net/) or [NeoForge](https://neoforged.net/).
 
-| Jar | Minecraft | Java |
-|---|---|---|
-| `betterworldgen-<version>+mc1.21.x.jar` | 1.21 – 1.21.11 | 21 |
-| `betterworldgen-<version>+mc26.1.2.jar` | 26.1.2 | 25 |
-| `betterworldgen-<version>+mc26.2.jar` | 26.2 | 25 |
-| `betterworldgen-<version>+mc26.3.jar` | 26.3 | 25 |
+| Minecraft | Fabric | Forge | NeoForge | Java |
+|---|:---:|:---:|:---:|:---:|
+| 1.20.1 | ✓ | ✓ | | 17 |
+| 1.21.1 | ✓ | ✓ | ✓ | 21 |
+| 26.1.2 | ✓ | ✓ | ✓ | 25 |
+| 26.2 | ✓ | ✓ | ✓ | 25 |
+| 26.3 | ✓ | ✓ | ✓ | 25 |
 
-Each jar declares exactly these Minecraft versions, so NeoForge refuses to load it on any other.
+Every jar is for one Minecraft version and one mod loader. Jars are named `betterworldgen-<version>+mc<minecraft>-<loader>.jar`, for example `betterworldgen-<version>+mc26.3-fabric.jar`. Each declares exactly its Minecraft version, so the mod loader refuses to load it on any other.
+
+The Fabric jars need [Fabric API](https://modrinth.com/mod/fabric-api).
+
+Minecraft 1.21 and 1.21.2 to 1.21.11 are supported up to Better World Generation 1.4.0, by its NeoForge jar.
 
 ## Usage
 
@@ -110,7 +115,7 @@ Worlds created with mod version 1.0.x keep generating new chunks with their orig
 
 ## Compatibility
 
-Better World Generation works in single player and on dedicated servers. It changes only the Overworld; the Nether and the End stay vanilla. It works alongside other world generation mods instead of replacing them:
+Better World Generation works in single player and on dedicated servers. It changes only the Overworld; the Nether and the End stay vanilla. It works alongside other world generation mods instead of replacing them, on the Minecraft versions and loaders those mods support:
 
 | Mod | What Better World Generation changes |
 |---|---|
@@ -129,7 +134,7 @@ Mods that replace the Overworld in other ways may ignore some settings. The prev
 
 ## Building from source
 
-You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper is included.
+You need Java 17, 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper is included.
 
 ```bash
 ./gradlew build
@@ -140,26 +145,28 @@ You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper
 ```
 
 ```bash
-./gradlew :1.21.1:runClient
+./gradlew :26.3-fabric:runClient
 ```
 
-`build` compiles and tests every Minecraft target and verifies that each shared jar is byte-identical across the versions it claims. `releaseJars` copies the four release jars to `build/release/`.
+`build` compiles and tests every target. `releaseJars` copies one jar per target to `build/release/`.
 
 ### Project layout
 
-- `src/` holds the shared sources. Code that differs between Minecraft versions uses preprocessor blocks, kept mostly in `compat/Compat.java` and `client/BaseScreen.java`:
+- `src/main/` holds the code shared by every loader. It reaches the loader only through `platform/Platform.java`.
+- `src/loader/<loader>/` holds each loader's entry point (`java/`) and mod metadata (`templates/`).
+- Code that differs between Minecraft versions or loaders uses preprocessor blocks, kept mostly in `compat/Compat.java` and `client/BaseScreen.java`:
 
   ```java
-  //#if MC >= 1.21.5
+  //#if MC >= 1.21.5 && LOADER != forge
   //$$ newApiCall();
   //#else
   oldApiCall();
   //#endif
   ```
 
-- `versions/<minecraft-version>/gradle.properties` defines one target (Minecraft, NeoForge and Java versions). Each build preprocesses its own copy of `src/`.
-- `./gradlew :<version>:activate` rewrites `src/` for that version so your IDE shows its code; reload Gradle afterwards.
-- `buildSrc/` contains the preprocessor and the shared-jar check.
+- `versions/<minecraft>-<loader>/gradle.properties` defines one target and one jar: Minecraft, loader and Java versions. Each build preprocesses its own copy of `src/`.
+- `./gradlew :<target>:activate` rewrites `src/` for that target so your IDE shows its code; reload Gradle afterwards.
+- `buildSrc/` contains the preprocessor.
 
 ### How the designer works
 
@@ -169,9 +176,10 @@ You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper
 
 ### Testing
 
-- `scripts/smoke-test.sh <minecraft-version> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
-- `scripts/design-test.sh <version[,version…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
-- CI runs the build, unit tests, smoke tests and design tests on every push to `main` and every pull request, For `v*` tags it publishes the jars on GitHub Releases and uploads them to CurseForge.
+- `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
+- `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
+- CI runs on every push to `main` and every pull request. Each target gets its own job, all in parallel: build, unit tests and smoke test, plus design tests on the oldest and newest Minecraft version of each loader. A last job collects the jars and checks them. For `v*` tags it then publishes the jars on GitHub Releases and uploads them to CurseForge.
+- `BWG_BUILD_ONLY=<target> ./gradlew …` includes just that target in the build, as each CI job does.
 
 ### Adding a setting
 
@@ -181,12 +189,12 @@ You need Java 21 and 25; Gradle downloads missing toolchains. The Gradle wrapper
 
 Saving, presets, share codes, sliders, typed values and randomization pick it up automatically.
 
-### Adding a Minecraft version
+### Adding a Minecraft version or loader
 
-1. Create `versions/<version>/gradle.properties` with `minecraft_version`, `neo_version` and `java_version`.
-2. Run `./gradlew :<version>:compileJava` and fix the differences with `//#if` blocks.
-3. If its classes match an existing jar, set `jar_from=<that version>` and widen that jar's `minecraft_version_range`; `./gradlew check` verifies it. Otherwise set `release=true` and give it its own range.
-4. Run `scripts/smoke-test.sh <version> highlands`.
+1. Create `versions/<minecraft>-<loader>/gradle.properties` with `loader`, `minecraft_version`, `java_version` and the loader's own versions. Copy an existing target of the same loader.
+2. Run `./gradlew :<target>:compileJava` and fix the differences with `//#if` blocks.
+3. Run `scripts/smoke-test.sh <target> highlands`.
+4. Add the jar to the Download table above.
 
 ## Contributing
 

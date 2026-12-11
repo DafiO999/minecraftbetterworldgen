@@ -6,69 +6,161 @@ on:
     tags: ['v*']
   pull_request:
 
-# Releases need to create the GitHub release. Pull requests from forks still get a read-only token.
+# Only the publish job may write; builds, pull requests included, get a read-only token.
 permissions:
-  contents: write
+  contents: read
+
+# A newer push to the same pull request cancels the run it replaces. Runs on main and release tags always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # Lists the build targets in versions/ and tests the release script, which needs no Minecraft.
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-java@v4
+      # Jar checks, CurseForge metadata and the upload itself, against a stand-in CurseForge.
+      - name: Test the release script
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
+      # One entry per folder in versions/. smoke_test=false in a target's gradle.properties skips its server test.
+      # Design tests run on the oldest and newest Minecraft version of each loader.
+      - name: List the build targets
+        id: targets
+        env:
+          DESIGN_TARGETS: 1.21.1-neoforge 26.3-neoforge 1.20.1-fabric 26.3-fabric 1.20.1-forge 26.3-forge
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, pathlib
+          design = os.environ["DESIGN_TARGETS"].split()
+          targets = []
+          for properties in sorted(pathlib.Path("versions").glob("*/gradle.properties")):
+              name = properties.parent.name
+              lines = properties.read_text().splitlines()
+              targets.append({"name": name, "smoke": "smoke_test=false" not in lines, "design": name in design})
+          missing = sorted(set(design) - {t["name"] for t in targets})
+          if missing:
+              raise SystemExit(f"DESIGN_TARGETS names unknown targets: {missing}")
+          print("targets=" + json.dumps(targets))
+          EOF
+
+  # Builds, unit-tests and server-tests one target per job, all in parallel.
+  target:
+    needs: plan
+    name: ${{ matrix.target.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.plan.outputs.targets) }}
+    env:
+      BWG_BUILD_ONLY: ${{ matrix.target.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: |
+            17
             21
             25
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
-      # Compiles every target, runs the unit tests, and checks that each shared jar is byte-identical
-      # for all the Minecraft versions it claims.
-      - name: Build and test all targets
-        run: ./gradlew build releaseJars --continue
+      # Compiles the target, runs the unit tests and puts its jar in build/release.
+      - name: Build and test
+        run: ./gradlew build releaseJars
 
-      # A real dedicated server for each released target: generates a world with a preset and checks the result.
-      - name: Smoke test released targets
-        run: |
-          for version in 1.21.1 26.1.2 26.2 26.3; do
-            scripts/smoke-test.sh "$version" highlands
-          done
+      # A real dedicated server: generates a world with a preset and checks the result.
+      - name: Smoke test
+        if: matrix.target.smoke
+        run: scripts/smoke-test.sh "$BWG_BUILD_ONLY" highlands
 
       # Designer layouts measured in-game, and the Create World preview compared column by column with the world.
       - name: Design and preview tests
+        if: matrix.target.design
         run: >
-          scripts/design-test.sh 1.21.1,26.1.2,26.2,26.3 scripts/design-scenarios.json 12345
+          scripts/design-test.sh "$BWG_BUILD_ONLY" scripts/design-scenarios.json 12345
           '{"world_shape":3,"world_size":6144,"continent_count":3,"continent_radius":900,"mountain_ranges":3,"temperature":0.4}'
 
-      # For a release tag: the tag must match mod_version, CHANGELOG.md must have its section and CurseForge must know
-      # every tag the jars need, all before anything is published.
-      - name: Check the release
-        id: release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: |
-          .github/scripts/curseforge_upload.py --tag "$GITHUB_REF_NAME" --check --notes-out build/release-notes.md
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jar-${{ matrix.target.name }}
+          path: build/release/*.jar
+          if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+  # Collects the jars of every target and checks them together. Branch protection requires this check, so it runs
+  # even when a target failed, and then fails itself: a skipped check would count as passed.
+  build:
+    needs: [plan, target]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every target passed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          TARGETS: ${{ needs.target.result }}
+        run: |
+          echo "plan: $PLAN, targets: $TARGETS"
+          [ "$PLAN" = success ] && [ "$TARGETS" = success ]
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: build/release
+
+      # One jar per target in versions/, each declaring only its own Minecraft version and loader.
+      - name: Check the release jars
+        run: .github/scripts/curseforge_upload.py --verify
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jars
           path: build/release/*.jar
+          if-no-files-found: error
 
-      - name: Attach jars to the GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # Publishes the jars the build job tested. The release environment holds the job until the maintainer approves it.
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: Better World Generation ${{ steps.release.outputs.version }}
-          files: build/release/*.jar
-          body_path: build/release-notes.md
+          name: jars
+          path: build/release
+
+      # The tag must match mod_version, CHANGELOG.md must have its section, every jar must match its target and
+      # CurseForge must know every tag, all before anything is published.
+      - name: Check the release
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: .github/scripts/curseforge_upload.py --tag "$GITHUB_REF_NAME" --check --notes-out build/release-notes.md
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" build/release/*.jar
+          --verify-tag
+          --title "Better World Generation ${GITHUB_REF_NAME#v}"
+          --notes-file build/release-notes.md
 
       - name: Upload jars to CurseForge
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
         run: .github/scripts/curseforge_upload.py --tag "$GITHUB_REF_NAME" --project 1656177

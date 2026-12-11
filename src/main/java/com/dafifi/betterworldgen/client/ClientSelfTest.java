@@ -4,14 +4,13 @@ import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.BuiltInPreset;
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
+import com.dafifi.betterworldgen.platform.Platform;
 import java.io.File;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /**
@@ -69,10 +68,10 @@ public final class ClientSelfTest {
     private ClientSelfTest() {}
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener(ClientSelfTest::onTick);
+        Platform.get().onClientTick(ClientSelfTest::onTick);
     }
 
-    private static void onTick(ClientTickEvent.Post event) {
+    private static void onTick() {
         Minecraft minecraft = Minecraft.getInstance();
         ticks++;
         try {

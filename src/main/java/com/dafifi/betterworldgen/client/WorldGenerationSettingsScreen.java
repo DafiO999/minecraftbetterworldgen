@@ -323,7 +323,8 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
             WorldgenSlider slider = new WorldgenSlider(controlX, y, sliderWidth, setting, () -> this.config, this::onSliderChanged);
             EditBox box = new EditBox(this.font, valueX + 1, y + 1, VALUE_BOX_WIDTH - 2, 18, Component.translatable(setting.translationKey()));
             box.setMaxLength(6);
-            //#if MC < 26.2
+            // Vanilla dropped EditBox.setFilter in 26.1; NeoForge kept it until 26.2. Without it the box checks values on commit.
+            //#if MC < 26.1 || LOADER == neoforge && MC < 26.2
             box.setFilter(text -> text.matches("[-+0-9.,%]*"));
             //#endif
             box.setValue(setting.formatEditable(this.config.get(setting)));
@@ -446,8 +447,20 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         return y >= this.layout.bodyTop() && y + ROW_HEIGHT <= this.layout.bodyBottom();
     }
 
+    //#if MC < 1.20.2
+    //$$ @Override
+    //$$ public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+    //$$     return this.scrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollY);
+    //$$ }
+    //#else
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return this.scrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+    //#endif
+
+    /** Zooms the preview or scrolls the settings list under the mouse; false if neither is there. */
+    private boolean scrolled(double mouseX, double mouseY, double scrollY) {
         Layout l = this.layout;
         if (l != null && scrollY != 0) {
             if (mouseX >= l.mapX() && mouseX < l.mapX() + l.mapSize() && mouseY >= l.mapY() && mouseY < l.mapY() + l.mapSize()) {
@@ -462,7 +475,7 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
                 return true;
             }
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return false;
     }
 
     // ---- Preview and footer ----

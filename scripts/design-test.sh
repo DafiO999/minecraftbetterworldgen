@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Measures many generation settings in one dedicated-server start per Minecraft version: each scenario in the JSON file
+# Measures many generation settings in one dedicated-server start per build target: each scenario in the JSON file
 # gets its own noise router in memory (like the world preview), so a full list takes seconds instead of a server start
-# each. Several versions run in parallel in one Gradle call.
+# each. Several targets run in parallel in one Gradle call.
 # The world itself uses [world-settings-json]; its preview is compared with it column by column (preview_match).
-# Usage: scripts/design-test.sh <version[,version...]> [scenarios.json] [seed] [world-settings-json]
+# Usage: scripts/design-test.sh <target[,target...], e.g. 26.3-fabric> [scenarios.json] [seed] [world-settings-json]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IFS=',' read -r -a versions <<< "$1"

@@ -1,3 +1,14 @@
+# 1.5.0
+
+## New loaders and versions
+- Better World Generation now runs on Fabric and Forge as well as NeoForge: Fabric and Forge on Minecraft 1.20.1, 1.21.1, 26.1.2, 26.2 and 26.3, NeoForge on 1.21.1, 26.1.2, 26.2 and 26.3. The Fabric jars need Fabric API.
+- Minecraft 1.20.1 is new, on Fabric and Forge.
+- The same seed and settings give the same world on every loader and version.
+
+## Release files
+- One jar per Minecraft version and loader, named `betterworldgen-1.5.0+mc<minecraft>-<loader>.jar`. Each one loads only on its own Minecraft version.
+- Minecraft 1.21 and 1.21.2 to 1.21.11 no longer get a jar. Worlds on those versions can stay on 1.4.0.
+
 # 1.4.0
 
 ## World Generation screen

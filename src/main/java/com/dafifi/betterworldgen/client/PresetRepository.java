@@ -3,6 +3,7 @@ package com.dafifi.betterworldgen.client;
 import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.PresetCodec;
+import com.dafifi.betterworldgen.platform.Platform;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -18,7 +19,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.neoforged.fml.loading.FMLPaths;
 
 /** Named presets and the default preset for new worlds, stored in {@code config/betterworldgen/presets.json}. */
 final class PresetRepository {
@@ -31,7 +31,7 @@ final class PresetRepository {
     private PresetRepository() {}
 
     private static Path file() {
-        return FMLPaths.CONFIGDIR.get().resolve("betterworldgen").resolve("presets.json");
+        return Platform.get().configDir().resolve("betterworldgen").resolve("presets.json");
     }
 
     static Map<String, GenerationConfig> load() {

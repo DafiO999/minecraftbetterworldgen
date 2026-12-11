@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Shape oceans, continents, rivers, mountains, terrain and climate from Minecraft's Create World menu while preserving vanilla seed-based generation. Includes a live world preview, per-world settings, presets, share codes and dedicated server support.",
+  "authors": ["dafifi"],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/better-world-generation",
+    "sources": "https://github.com/DafiO999/minecraftbetterworldgen",
+    "issues": "https://github.com/DafiO999/minecraftbetterworldgen/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "betterworldgen.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.dafifi.betterworldgen.fabric.FabricEntry"]
+  },
+  "mixins": ["betterworldgen.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}",
+    "java": ">=${java_version}"
+  }
+}

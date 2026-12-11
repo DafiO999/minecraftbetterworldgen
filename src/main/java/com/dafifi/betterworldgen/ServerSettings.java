@@ -1,6 +1,6 @@
 package com.dafifi.betterworldgen;
 
-import com.dafifi.betterworldgen.compat.Compat;
+import com.dafifi.betterworldgen.platform.Platform;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
-import net.neoforged.fml.loading.FMLPaths;
 
 /**
  * Settings for worlds that a dedicated server creates itself, read from {@code config/betterworldgen/server.json}.
@@ -24,12 +23,12 @@ public final class ServerSettings {
     private ServerSettings() {}
 
     public static Path file() {
-        return FMLPaths.CONFIGDIR.get().resolve("betterworldgen").resolve("server.json");
+        return Platform.get().configDir().resolve("betterworldgen").resolve("server.json");
     }
 
     /** The settings for a world created without the Create World screen: the server file on dedicated servers. */
     public static GenerationConfig newWorldConfig() {
-        if (!Compat.isDedicatedServer()) return GenerationConfig.VANILLA;
+        if (!Platform.get().isDedicatedServer()) return GenerationConfig.VANILLA;
         Path file = file();
         if (!Files.isRegularFile(file)) {
             writeDefault(file);

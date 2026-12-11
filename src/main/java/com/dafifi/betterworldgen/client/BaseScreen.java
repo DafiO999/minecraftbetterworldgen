@@ -51,7 +51,7 @@ abstract class BaseScreen extends Screen {
         //$$ super.extractBackground(graphics, mouseX, mouseY, partialTick);
         //$$ this.renderBackdrop(new Canvas(graphics, this.font));
     //$$ }
-    //#else
+    //#elif MC >= 1.20.2
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
@@ -71,6 +71,11 @@ abstract class BaseScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         long start = System.nanoTime();
+        //#if MC < 1.20.2
+        //$$ // Before 1.20.2 screens draw their own background before the widgets.
+        //$$ this.renderBackground(graphics);
+        //$$ this.renderBackdrop(new Canvas(graphics, this.font));
+        //#endif
         super.render(graphics, mouseX, mouseY, partialTick);
         this.renderContents(new Canvas(graphics, this.font));
         this.countFrame(start);

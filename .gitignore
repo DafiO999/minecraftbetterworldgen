@@ -26,3 +26,6 @@ promo/
 
 # Python bytecode from running the release scripts
 __pycache__/
+
+# Other mods' icons kept locally for reference
+images/curseforge/reference/

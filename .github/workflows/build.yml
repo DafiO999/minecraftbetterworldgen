@@ -49,13 +49,15 @@ jobs:
           print("targets=" + json.dumps(targets))
           EOF
 
-  # Builds, unit-tests and server-tests one target per job, all in parallel.
+  # Builds, unit-tests and server-tests one target per job. GitHub's runners share their addresses, so too many jobs
+  # downloading at once get throttled by Maven repositories (HTTP 429); five at a time stays below that.
   target:
     needs: plan
     name: ${{ matrix.target.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         target: ${{ fromJson(needs.plan.outputs.targets) }}
     env:
@@ -71,11 +73,37 @@ jobs:
             21
             25
 
+      # Each loader rebuilds its Minecraft in a few minutes, so its several-GB working folders aren't cached: with 14
+      # targets they would overflow the repository's 10 GB cache and evict everything. Downloaded dependencies are
+      # cached and shared between jobs.
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          gradle-home-cache-excludes: |
+            caches/neoformruntime
+            caches/fabric-loom
+            caches/minecraftforge
 
-      # Compiles the target, runs the unit tests and puts its jar in build/release.
+      # Gradle retries a failed download a few times, by default within a second. Throttling needs longer pauses.
+      - name: Retry downloads with longer pauses
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' \
+            'systemProp.org.gradle.internal.repository.max.tentatives=6' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
+
+      # Compiles the target, runs the unit tests and puts its jar in build/release. A build that failed on a download
+      # runs once more after a minute; any other failure fails at once.
       - name: Build and test
-        run: ./gradlew build releaseJars
+        run: |
+          mkdir -p build
+          for attempt in 1 2; do
+            if ./gradlew build releaseJars 2>&1 | tee build/ci-build.log; then exit 0; fi
+            if [ "$attempt" = 2 ] || ! grep -qiE 'status code (429|5[0-9]{2})|could not (get|head) |could not resolve plugin artifact|read timed out|connection reset' build/ci-build.log; then
+              exit 1
+            fi
+            echo "::warning::A download failed; building again in 60 seconds."
+            sleep 60
+          done
 
       # A real dedicated server: generates a world with a preset and checks the result.
       - name: Smoke test

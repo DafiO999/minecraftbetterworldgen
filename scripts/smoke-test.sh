@@ -28,5 +28,7 @@ if grep -q "BWG-SELFTEST result=ok" "$log"; then
 else
     echo "[$target $preset] FAILED - see $log"
     grep -E "ERROR|Exception|Mixin.*(fail|error)" "$log" | head -20
+    echo "--- end of $log"
+    tail -n 30 "$log"
     exit 1
 fi

@@ -38,6 +38,8 @@ for version in "${versions[@]}"; do
     else
         echo "[$version] FAILED - see $log and $gradle_log"
         grep -hE "ERROR|Exception|error:" "$log" "$gradle_log" 2>/dev/null | head -10
+        echo "--- end of $gradle_log"
+        tail -n 30 "$gradle_log"
         status=1
     fi
 done

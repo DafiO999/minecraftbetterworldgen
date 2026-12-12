@@ -73,15 +73,15 @@ jobs:
             21
             25
 
-      # Each loader rebuilds its Minecraft in a few minutes, so its several-GB working folders aren't cached: with 14
-      # targets they would overflow the repository's 10 GB cache and evict everything. Downloaded dependencies are
-      # cached and shared between jobs.
+      # NeoForge's and Loom's Minecraft working folders (several GB per target, rebuilt in a few minutes) aren't cached:
+      # with 14 targets they would overflow the repository's 10 GB cache and evict everything. ForgeGradle's (about
+      # 0.5 GB per target) is: its own downloads are the ones that time out most. Downloaded dependencies are cached and
+      # shared between jobs.
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           gradle-home-cache-excludes: |
             caches/neoformruntime
             caches/fabric-loom
-            caches/minecraftforge
 
       # Gradle retries a failed download a few times, by default within a second. Throttling needs longer pauses.
       - name: Retry downloads with longer pauses
@@ -91,36 +91,21 @@ jobs:
             'systemProp.org.gradle.internal.repository.max.tentatives=6' \
             'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
 
-      # Compiles the target, runs the unit tests and puts its jar in build/release. A build that failed on a download
-      # runs once more after a minute; any other failure fails at once. DOWNLOAD_FAILURE matches what Gradle, ForgeGradle's
-      # Minecraft setup and NeoForge's report when a server throttles, times out or sends a cut-off file.
+      # Compiles the target, runs the unit tests and puts its jar in build/release. This and the server tests below run
+      # once more after a minute if they fail on a download; any other failure fails at once.
       - name: Build and test
-        env:
-          DOWNLOAD_FAILURE: >-
-            status code (429|5[0-9]{2})|could not (get|head) |could not resolve plugin artifact|timed out|connection reset|could not parse pom|in any repository
-        # GitHub runs steps with bash -e but without pipefail; without it the build's result is tee's.
-        run: |
-          set -o pipefail
-          mkdir -p build
-          for attempt in 1 2; do
-            if ./gradlew build releaseJars 2>&1 | tee build/ci-build.log; then exit 0; fi
-            if [ "$attempt" = 2 ] || ! grep -qiE "$DOWNLOAD_FAILURE" build/ci-build.log; then
-              exit 1
-            fi
-            echo "::warning::A download failed; building again in 60 seconds."
-            sleep 60
-          done
+        run: .github/scripts/retry-on-download-failure.sh ./gradlew build releaseJars
 
       # A real dedicated server: generates a world with a preset and checks the result.
       - name: Smoke test
         if: matrix.target.smoke
-        run: scripts/smoke-test.sh "$BWG_BUILD_ONLY" highlands
+        run: .github/scripts/retry-on-download-failure.sh scripts/smoke-test.sh "$BWG_BUILD_ONLY" highlands
 
       # Designer layouts measured in-game, and the Create World preview compared column by column with the world.
       - name: Design and preview tests
         if: matrix.target.design
         run: >
-          scripts/design-test.sh "$BWG_BUILD_ONLY" scripts/design-scenarios.json 12345
+          .github/scripts/retry-on-download-failure.sh scripts/design-test.sh "$BWG_BUILD_ONLY" scripts/design-scenarios.json 12345
           '{"world_shape":3,"world_size":6144,"continent_count":3,"continent_radius":900,"mountain_ranges":3,"temperature":0.4}'
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

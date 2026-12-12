@@ -119,10 +119,10 @@ For changes to the World Generation screen, test in the client with `./gradlew :
 
 ## Versions
 
-Versions follow `MAJOR.MINOR.PATCH`:
+Versions follow `MAJOR.MINOR.PATCH`. A release raises the last number by one, for example 1.5.0 → 1.5.1, unless the maintainer asks for a bigger step:
 
-- **PATCH:** fixes that change no world's generation.
-- **MINOR:** new features, settings, presets and Minecraft versions. New worlds may generate differently; existing worlds don't.
+- **PATCH:** the default for every release: fixes, new features, settings and presets. New worlds may generate differently; existing worlds don't.
+- **MINOR:** only when the maintainer asks, for example for a large new feature or new loaders.
 - **MAJOR:** a change that breaks existing worlds, share codes or `server.json`. Avoid it.
 
 ## Rules for core developers

@@ -1,6 +1,6 @@
-# Unreleased
+# 1.5.1
 
-- New mod icon: the BWG logo over a World Generation preview map. It shows in the mod list from the next release on.
+- New mod icon: the BWG logo over a World Generation preview map, shown in the mod list.
 
 # 1.5.0
 

@@ -92,13 +92,19 @@ jobs:
             'systemProp.org.gradle.internal.repository.initial.backoff=2000' >> ~/.gradle/gradle.properties
 
       # Compiles the target, runs the unit tests and puts its jar in build/release. A build that failed on a download
-      # runs once more after a minute; any other failure fails at once.
+      # runs once more after a minute; any other failure fails at once. DOWNLOAD_FAILURE matches what Gradle, ForgeGradle's
+      # Minecraft setup and NeoForge's report when a server throttles, times out or sends a cut-off file.
       - name: Build and test
+        env:
+          DOWNLOAD_FAILURE: >-
+            status code (429|5[0-9]{2})|could not (get|head) |could not resolve plugin artifact|timed out|connection reset|could not parse pom|in any repository
+        # GitHub runs steps with bash -e but without pipefail; without it the build's result is tee's.
         run: |
+          set -o pipefail
           mkdir -p build
           for attempt in 1 2; do
             if ./gradlew build releaseJars 2>&1 | tee build/ci-build.log; then exit 0; fi
-            if [ "$attempt" = 2 ] || ! grep -qiE 'status code (429|5[0-9]{2})|could not (get|head) |could not resolve plugin artifact|read timed out|connection reset' build/ci-build.log; then
+            if [ "$attempt" = 2 ] || ! grep -qiE "$DOWNLOAD_FAILURE" build/ci-build.log; then
               exit 1
             fi
             echo "::warning::A download failed; building again in 60 seconds."

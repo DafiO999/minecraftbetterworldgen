@@ -54,7 +54,13 @@ subprojects {
     java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
 
     repositories {
-        mavenCentral()
+        mavenCentral {
+            // ForgeGradle targets ask Maven Central before Forge's own repository. Forge's artifacts aren't on Central,
+            // and asking a throttled Central for them (HTTP 429) fails the build instead of moving on.
+            if (loader == 'forge' && !usesLegacyForge) {
+                content { excludeGroupByRegex 'net\\.minecraftforge(\\..*)?' }
+            }
+        }
     }
 
     // The active target compiles src/ directly so the IDE maps it to a real classpath; every other target compiles a

@@ -18,7 +18,7 @@ public final class GenerationSampler {
 
     /** How strongly a column counts as ocean floor, from its (modified) continentalness. */
     static double oceanFactor(double continentalness) {
-        return Mth.clamp((-0.11 - continentalness) / 0.45, 0.0, 1.0);
+        return clamp((-0.11 - continentalness) / 0.45, 0.0, 1.0);
     }
 
     /** Algorithm 1 mountains: relief of the requested field minus the relief of the same field at Vanilla values. */
@@ -39,7 +39,7 @@ public final class GenerationSampler {
         }
 
         if (Math.abs(mountainDifference) > 0.0001 && y > 42) {
-            double verticalEnvelope = Mth.clamp((245.0 - y) / 175.0, 0.0, 1.0);
+            double verticalEnvelope = clamp((245.0 - y) / 175.0, 0.0, 1.0);
             result += mountainDifference * 0.52 * verticalEnvelope;
         }
 
@@ -209,9 +209,14 @@ public final class GenerationSampler {
         return value * value * value * (value * (value * 6.0 - 15.0) + 10.0);
     }
 
+    /** {@code value} limited to min..max. Minecraft 26.4 removed {@code Mth.clamp}, and 1.20.1's Java 17 has no {@code Math.clamp}. */
+    static double clamp(double value, double min, double max) {
+        return value < min ? min : Math.min(value, max);
+    }
+
     static double smoothstep(double edge0, double edge1, double value) {
         if (edge1 <= edge0) return value >= edge1 ? 1.0 : 0.0;
-        double t = Mth.clamp((value - edge0) / (edge1 - edge0), 0.0, 1.0);
+        double t = clamp((value - edge0) / (edge1 - edge0), 0.0, 1.0);
         return t * t * (3.0 - 2.0 * t);
     }
 }

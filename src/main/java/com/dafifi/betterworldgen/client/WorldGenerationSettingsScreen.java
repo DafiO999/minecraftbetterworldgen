@@ -438,8 +438,25 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
     private void applyScroll() {
         for (Placed placed : this.scrolled) {
             placed.widget().setY(placed.baseY() - this.scroll);
-            placed.widget().visible = this.rowVisible(placed.rowY());
+            setVisible(placed.widget(), this.rowVisible(placed.rowY()));
         }
+    }
+
+    // Minecraft 26.4 made AbstractWidget.visible protected; the accessors don't exist on every older version.
+    private static boolean isVisible(AbstractWidget widget) {
+        //#if MC >= 26.4
+        //$$ return widget.isVisible();
+        //#else
+        return widget.visible;
+        //#endif
+    }
+
+    private static void setVisible(AbstractWidget widget, boolean visible) {
+        //#if MC >= 26.4
+        //$$ widget.setVisible(visible);
+        //#else
+        widget.visible = visible;
+        //#endif
     }
 
     private boolean rowVisible(int rowY) {
@@ -754,10 +771,10 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
 
         for (Decoration decoration : this.decorations) {
             AbstractWidget widget = decoration.widget();
-            if (widget.visible) canvas.icon(decoration.icon(), widget.getX() + decoration.offsetX(), widget.getY() + 2, 1, false);
+            if (isVisible(widget)) canvas.icon(decoration.icon(), widget.getX() + decoration.offsetX(), widget.getY() + 2, 1, false);
         }
         for (AbstractWidget segment : this.selectedSegments) {
-            if (segment.visible) {
+            if (isVisible(segment)) {
                 canvas.fill(segment.getX() + 2, segment.getY() + ROW_HEIGHT - 3, segment.getX() + segment.getWidth() - 2,
                     segment.getY() + ROW_HEIGHT - 2, CHANGED_COLOR);
             }

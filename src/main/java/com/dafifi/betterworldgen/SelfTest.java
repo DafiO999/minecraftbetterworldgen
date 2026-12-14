@@ -67,7 +67,7 @@ public final class SelfTest {
             checkNetherIsVanilla(server);
 
             BlockPos spawn = Compat.spawnPos(level);
-            int spawnHeight = generator.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, level,
+            int spawnHeight = generator.getFirstFreeHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.OCEAN_FLOOR_WG, level,
                 level.getChunkSource().randomState());
             log("spawn", spawn.getX() + "," + spawn.getZ() + " floor=" + spawnHeight + (spawnHeight >= 62 ? " land" : " water"));
 
@@ -113,7 +113,7 @@ public final class SelfTest {
         RandomState randomState = level.getChunkSource().randomState();
         Climate.Sampler climate = Compat.climateSampler(randomState);
         return (x, z) -> {
-            int height = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
+            int height = generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
             Holder<Biome> biome = Compat.biomeAt(generator.getBiomeSource(), QuartPos.fromBlock(x),
                 QuartPos.fromBlock(Math.max(height, generator.getSeaLevel())), QuartPos.fromBlock(z), climate);
             return new PreviewSampler.Column(height, Compat.biomeName(biome));

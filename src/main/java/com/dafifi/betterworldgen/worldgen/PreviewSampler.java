@@ -62,7 +62,7 @@ public final class PreviewSampler {
         WorldgenRuntime.State previous = WorldgenRuntime.threadOverride();
         WorldgenRuntime.setThreadOverride(this.state);
         try {
-            int height = this.generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, this.heightAccessor, this.randomState);
+            int height = this.generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, this.heightAccessor, this.randomState);
             int surface = Math.max(height, this.generator.getSeaLevel());
             Holder<Biome> biome = Compat.biomeAt(this.generator.getBiomeSource(), QuartPos.fromBlock(x), QuartPos.fromBlock(surface),
                 QuartPos.fromBlock(z), this.climate);

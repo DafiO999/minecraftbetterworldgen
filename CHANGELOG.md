@@ -1,3 +1,7 @@
+# Unreleased
+
+- Minecraft 26.4 on Fabric, Forge and NeoForge.
+
 # 1.5.1
 
 - New mod icon: the BWG logo over a World Generation preview map, shown in the mod list.

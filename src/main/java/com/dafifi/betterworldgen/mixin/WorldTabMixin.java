@@ -13,9 +13,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets = "net.minecraft.client.gui.screens.worldselection.CreateWorldScreen$WorldTab")
 public abstract class WorldTabMixin extends GridLayoutTab {
+    //#if MC >= 26.4
+    //$$ // Minecraft 26.4 moved the tab title out of GridLayoutTab.
+    //$$ protected WorldTabMixin() {
+    //$$     super();
+    //$$ }
+    //#else
     protected WorldTabMixin(Component title) {
         super(title);
     }
+    //#endif
 
     @Inject(
         method = "<init>(Lnet/minecraft/client/gui/screens/worldselection/CreateWorldScreen;)V",

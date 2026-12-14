@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml"><img alt="Build" src="https://github.com/DafiO999/minecraftbetterworldgen/actions/workflows/build.yml/badge.svg"></a>
   <a href="https://www.curseforge.com/minecraft/mc-mods/better-world-generation"><img alt="CurseForge" src="https://img.shields.io/badge/CurseForge-download-F16436?logo=curseforge&logoColor=white"></a>
-  <img alt="Minecraft 1.20.1 – 26.3" src="https://img.shields.io/badge/Minecraft-1.20.1%20%E2%80%93%2026.3-62B47A">
+  <img alt="Minecraft 1.20.1 – 26.4" src="https://img.shields.io/badge/Minecraft-1.20.1%20%E2%80%93%2026.4-62B47A">
   <img alt="Fabric, Forge and NeoForge" src="https://img.shields.io/badge/loader-Fabric%20%7C%20Forge%20%7C%20NeoForge-E68C37">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
@@ -77,8 +77,9 @@ Get the mod from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bette
 | 26.1.2 | ✓ | ✓ | ✓ | 25 |
 | 26.2 | ✓ | ✓ | ✓ | 25 |
 | 26.3 | ✓ | ✓ | ✓ | 25 |
+| 26.4 | ✓ | ✓ | ✓ | 25 |
 
-Every jar is for one Minecraft version and one mod loader. Jars are named `betterworldgen-<version>+mc<minecraft>-<loader>.jar`, for example `betterworldgen-<version>+mc26.3-fabric.jar`. Each declares exactly its Minecraft version, so the mod loader refuses to load it on any other.
+Every jar is for one Minecraft version and one mod loader. Jars are named `betterworldgen-<version>+mc<minecraft>-<loader>.jar`, for example `betterworldgen-<version>+mc26.4-fabric.jar`. Each declares exactly its Minecraft version, so the mod loader refuses to load it on any other.
 
 The Fabric jars need [Fabric API](https://modrinth.com/mod/fabric-api).
 

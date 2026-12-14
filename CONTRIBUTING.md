@@ -113,7 +113,7 @@ Run these before you open a pull request:
 scripts/smoke-test.sh 1.21.1 highlands
 ```
 
-`build` compiles and tests every target. For generation changes, also run the smoke test on a 26.3 target and the design test (see [Testing](README.md#testing) in the README). Add unit tests for new logic in `WorldPlan`, `NoiseTransforms`, share codes and settings.
+`build` compiles and tests every target. For generation changes, also run the smoke test on a 26.4 target and the design test (see [Testing](README.md#testing) in the README). Add unit tests for new logic in `WorldPlan`, `NoiseTransforms`, share codes and settings.
 
 For changes to the World Generation screen, test in the client with `./gradlew :1.21.1-neoforge:runClient` and at least one Fabric and one Forge target. Check the smallest window (320×240 at a large GUI scale) and a large one. For code inside `//#if` blocks, test the oldest and the newest Minecraft version of every loader the block affects (see the Download table in the README).
 

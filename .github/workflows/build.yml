@@ -33,7 +33,7 @@ jobs:
       - name: List the build targets
         id: targets
         env:
-          DESIGN_TARGETS: 1.21.1-neoforge 26.3-neoforge 1.20.1-fabric 26.3-fabric 1.20.1-forge 26.3-forge
+          DESIGN_TARGETS: 1.21.1-neoforge 26.4-neoforge 1.20.1-fabric 26.4-fabric 1.20.1-forge 26.4-forge
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os, pathlib
@@ -74,7 +74,7 @@ jobs:
             25
 
       # NeoForge's and Loom's Minecraft working folders (several GB per target, rebuilt in a few minutes) aren't cached:
-      # with 14 targets they would overflow the repository's 10 GB cache and evict everything. ForgeGradle's (about
+      # with 17 targets they would overflow the repository's 10 GB cache and evict everything. ForgeGradle's (about
       # 0.5 GB per target) is: its own downloads are the ones that time out most. Downloaded dependencies are cached and
       # shared between jobs.
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4

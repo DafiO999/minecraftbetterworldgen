@@ -5,7 +5,14 @@ import com.dafifi.betterworldgen.BetterWorldGeneration;
 //$$ import com.mojang.blaze3d.platform.NativeImage;
 //$$ import com.mojang.blaze3d.systems.RenderSystem;
 //$$ import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#if MC >= 26.4
+//$$ import com.mojang.renderpearl.api.GpuFormat;
+//$$ import com.mojang.renderpearl.api.device.GpuDevice;
+//$$ import com.mojang.renderpearl.api.textures.GpuTexture;
+//$$ import com.mojang.renderpearl.api.textures.GpuTextureView;
+//#else
 //$$ import net.minecraft.client.renderer.texture.DynamicTexture;
+//#endif
 //#if MC >= 26.3
 //$$ import com.mojang.renderpearl.api.textures.FilterMode;
 //$$ import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -70,7 +77,47 @@ final class GuiTexture implements AutoCloseable {
         //#endif
     }
 
-    //#if MC >= 26.1
+    //#if MC >= 26.4
+    //$$ private static GpuSampler nearest;
+    //$$ // Minecraft 26.4 removed DynamicTexture: the image stays on the CPU and is copied into a GPU texture, like vanilla's map textures.
+    //$$ private NativeImage image;
+    //$$ private GpuTexture texture;
+    //$$ private GpuTextureView view;
+    //$$
+    //$$ /** Draws texels u0..u1 × v0..v1 stretched over x0..x1 × y0..y1, without smoothing. */
+    //$$ boolean draw(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int u0, int v0, int u1, int v1) {
+    //$$     GpuDevice device = RenderSystem.getDevice();
+    //$$     if (this.texture == null) {
+    //$$         this.image = new NativeImage(this.width, this.height, false);
+    //$$         this.texture = device.createTexture(() -> "betterworldgen:" + this.name, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+    //$$             GpuFormat.RGBA8_UNORM, this.width, this.height, 1, 1);
+    //$$         this.view = device.createTextureView(this.texture);
+    //$$         this.dirty = true;
+    //$$     }
+    //$$     if (this.dirty) {
+    //$$         for (int y = 0; y < this.height; y++) {
+    //$$             for (int x = 0; x < this.width; x++) this.image.setPixel(x, y, this.pixels[y * this.width + x]);
+    //$$         }
+    //$$         this.image.writeToGpuTexture(device.createCommandEncoder(), this.texture);
+    //$$         this.dirty = false;
+    //$$     }
+    //$$     if (nearest == null) nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+    //$$     graphics.blit(this.view, nearest, x0, y0, x1, y1, (float) u0 / this.width, (float) u1 / this.width,
+    //$$         (float) v0 / this.height, (float) v1 / this.height);
+    //$$     return true;
+    //$$ }
+    //$$
+    //$$ @Override
+    //$$ public void close() {
+    //$$     if (this.view != null) this.view.close();
+    //$$     if (this.texture != null) this.texture.close();
+    //$$     if (this.image != null) this.image.close();
+    //$$     this.view = null;
+    //$$     this.texture = null;
+    //$$     this.image = null;
+    //$$     this.dirty = true;
+    //$$ }
+    //#elif MC >= 26.1
     //$$ private static GpuSampler nearest;
     //$$ private DynamicTexture texture;
     //$$

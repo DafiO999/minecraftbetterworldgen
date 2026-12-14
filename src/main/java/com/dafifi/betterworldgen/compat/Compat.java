@@ -78,7 +78,9 @@ public final class Compat {
     }
 
     public static RandomState createRandomState(NoiseGeneratorSettings settings, net.minecraft.core.RegistryAccess registries, long seed) {
-        //#if MC >= 26.3
+        //#if MC >= 26.4
+        //$$ return RandomState.createForTesting(registries.lookupOrThrow(Registries.NOISE), seed, settings);
+        //#elif MC >= 26.3
         //$$ return RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings);
         //#else
         // Through HolderLookup.Provider: RegistryAccess narrowed this method's return type in 1.21.2.

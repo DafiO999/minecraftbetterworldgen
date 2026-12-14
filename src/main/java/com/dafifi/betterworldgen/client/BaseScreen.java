@@ -45,7 +45,14 @@ abstract class BaseScreen extends Screen {
     /** Draws behind the widgets, over the screen background (panels and frames). */
     protected void renderBackdrop(Canvas canvas) {}
 
-    //#if MC >= 26.1
+    //#if MC >= 26.4
+    //$$ // Minecraft 26.4 moved the mouse position and partial tick into GuiGraphicsExtractor.
+    //$$ @Override
+    //$$ public void extractBackground(GuiGraphicsExtractor graphics) {
+        //$$ super.extractBackground(graphics);
+        //$$ this.renderBackdrop(new Canvas(graphics, this.font));
+    //$$ }
+    //#elif MC >= 26.1
     //$$ @Override
     //$$ public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         //$$ super.extractBackground(graphics, mouseX, mouseY, partialTick);
@@ -59,7 +66,15 @@ abstract class BaseScreen extends Screen {
     }
     //#endif
 
-    //#if MC >= 26.1
+    //#if MC >= 26.4
+    //$$ @Override
+    //$$ public void extractRenderState(GuiGraphicsExtractor graphics) {
+        //$$ long start = System.nanoTime();
+        //$$ super.extractRenderState(graphics);
+        //$$ this.renderContents(new Canvas(graphics, this.font));
+        //$$ this.countFrame(start);
+    //$$ }
+    //#elif MC >= 26.1
     //$$ @Override
     //$$ public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         //$$ long start = System.nanoTime();

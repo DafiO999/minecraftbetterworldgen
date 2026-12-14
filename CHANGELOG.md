@@ -1,6 +1,6 @@
-# Unreleased
+# 1.5.2
 
-- Minecraft 26.4 on Fabric, Forge and NeoForge.
+- Minecraft 26.4 on Fabric, Forge and NeoForge. NeoForge for 26.4 is still in beta, so the NeoForge 26.4 jar needs NeoForge 26.4.0.31-beta or newer.
 
 # 1.5.1
 

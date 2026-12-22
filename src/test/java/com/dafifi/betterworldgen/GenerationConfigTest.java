@@ -58,6 +58,19 @@ class GenerationConfigTest {
     }
 
     @Test
+    void savedWorldsKeepTheirAlgorithm() {
+        for (int version = GenerationConfig.ALGORITHM_LEGACY; version <= GenerationConfig.ALGORITHM_CURRENT; version++) {
+            JsonObject saved = new JsonObject();
+            saved.addProperty("Version", version);
+            saved.addProperty("world_shape", 1);
+            JsonObject root = new JsonObject();
+            root.add("BetterWorldGeneration", saved);
+            GenerationConfig config = GenerationConfig.fromDynamic(new Dynamic<>(JsonOps.INSTANCE, root).get("BetterWorldGeneration"));
+            assertEquals(version, config.algorithm());
+        }
+    }
+
+    @Test
     void settingCodesAreUniqueAndIdsResolve() {
         for (WorldgenSetting setting : WorldgenSetting.all()) {
             assertSame(setting, WorldgenSetting.byCode(setting.code()));

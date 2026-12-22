@@ -39,6 +39,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 public final class SelfTest {
     private static final int GRID = 48;
     private static final int SPACING = 96;
+    private static final int SCENARIO_THREADS = 4;
 
     private SelfTest() {}
 
@@ -90,17 +91,30 @@ public final class SelfTest {
         Path file = ServerSettings.file().resolveSibling("selftest.json");
         if (!Files.isRegularFile(file) || !(generator instanceof NoiseBasedChunkGenerator noise)) return;
         JsonArray scenarios = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonArray();
-        long seed = Compat.seed(server);
-        for (JsonElement element : scenarios) {
-            JsonObject scenario = element.getAsJsonObject();
-            String name = scenario.get("name").getAsString();
-            GenerationConfig config = ServerSettings.parse(scenario);
-            long start = System.nanoTime();
-            // Measured through the preview's own sampler: what a player would see on the Create World map.
-            PreviewSampler sampler = PreviewSampler.create(noise, server.registryAccess(), config, seed);
-            String result = measure((x, z) -> sampler.column(x, z), config);
-            log("scenario " + name, result + String.format(Locale.ROOT, " ms=%d", (System.nanoTime() - start) / 1_000_000));
+        // A few at a time: each scenario has its own sampler, and samplers work on any thread.
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(SCENARIO_THREADS);
+        try {
+            java.util.List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
+            for (JsonElement element : scenarios) {
+                JsonObject scenario = element.getAsJsonObject();
+                results.add(pool.submit(() -> runScenario(server, noise, scenario)));
+            }
+            for (int i = 0; i < results.size(); i++) {
+                log("scenario " + scenarios.get(i).getAsJsonObject().get("name").getAsString(), results.get(i).get());
+            }
+        } finally {
+            pool.shutdownNow();
         }
+    }
+
+    /** Measures one scenario through the preview's own sampler: what a player would see on the Create World map. */
+    private static String runScenario(MinecraftServer server, NoiseBasedChunkGenerator generator, JsonObject scenario) {
+        long seed = scenario.has("seed") ? scenario.get("seed").getAsLong() : Compat.seed(server);
+        GenerationConfig config = ServerSettings.parse(scenario);
+        long start = System.nanoTime();
+        PreviewSampler sampler = PreviewSampler.create(generator, server.registryAccess(), config, seed);
+        String result = measure((x, z) -> sampler.column(x, z), config);
+        return result + String.format(Locale.ROOT, " ms=%d", (System.nanoTime() - start) / 1_000_000);
     }
 
     @FunctionalInterface

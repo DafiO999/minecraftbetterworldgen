@@ -15,8 +15,12 @@ import net.minecraft.nbt.CompoundTag;
 public final class GenerationConfig {
     /** Algorithm used by mod versions 1.0.x. */
     public static final int ALGORITHM_LEGACY = 1;
-    /** Current algorithm: wired continentalness sampling, cheap roughness, terrain-consistent biome sampling. */
-    public static final int ALGORITHM_CURRENT = 2;
+    /** Mod versions 1.1.0 to 1.5.2: wired continentalness sampling, cheap roughness, terrain-consistent biome sampling. */
+    public static final int ALGORITHM_WIRED = 2;
+    /** Planned layouts without straight seams, and with land at the world origin. */
+    public static final int ALGORITHM_SEAMLESS = 3;
+    /** The algorithm new worlds are created with. */
+    public static final int ALGORITHM_CURRENT = ALGORITHM_SEAMLESS;
 
     public static final GenerationConfig VANILLA = new GenerationConfig(vanillaValues(), ALGORITHM_CURRENT);
 

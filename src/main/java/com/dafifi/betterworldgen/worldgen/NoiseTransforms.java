@@ -9,6 +9,8 @@ import com.dafifi.betterworldgen.GenerationConfig;
 public final class NoiseTransforms {
     /** Continentalness shift per unit of ocean amount away from Vanilla. */
     public static final double OCEAN_BIAS_SCALE = 0.32;
+    /** Lowest continentalness that is still ordinary deep ocean, a little above vanilla's mushroom islands. */
+    static final double DEEPEST_OCEAN = -1.0;
     /** Erosion shift at the extremes of the Erosion setting. */
     public static final double EROSION_BIAS_SCALE = 0.4;
     /** Erosion shift per unit of mountain amount away from Vanilla (lower erosion is where vanilla builds mountains). */
@@ -38,6 +40,15 @@ public final class NoiseTransforms {
 
     public static double oceanBias(GenerationConfig config) {
         return (1.0 - config.oceanAmount()) * OCEAN_BIAS_SCALE;
+    }
+
+    /** Continentalness with Ocean Amount applied. */
+    public static double continentalness(double continentalness, GenerationConfig config) {
+        double shifted = continentalness + oceanBias(config);
+        // Below about -1.05 vanilla raises mushroom islands. More ocean must not turn deep ocean into them, so only
+        // Minecraft's own reach that far. Until mod 1.5.2 they covered up to a tenth of ocean-heavy worlds.
+        if (config.algorithm() < GenerationConfig.ALGORITHM_SEAMLESS || shifted >= DEEPEST_OCEAN) return shifted;
+        return Math.max(shifted, Math.min(continentalness, DEEPEST_OCEAN));
     }
 
     public static double erosion(double erosion, GenerationConfig config) {

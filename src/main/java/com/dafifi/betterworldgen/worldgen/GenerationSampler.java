@@ -5,6 +5,7 @@ import com.dafifi.betterworldgen.WorldgenRuntime;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import net.minecraft.util.Mth;
 //#if MC < 26.3
+import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 //#endif
@@ -86,7 +87,11 @@ public final class GenerationSampler {
         if (config.isLegacy() && applyLandShape) return sampleClimateLegacy(sampler, x, y, z, config);
 
         Climate.TargetPoint terrain = sampler.sample(x, y, z);
-        Climate.TargetPoint climate = config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE) ? terrain
+        // Stretched regions are sampled at block precision, like the terrain. Until mod 1.5.2 they were sampled in steps
+        // of 4 blocks, which stretched into square biome borders up to 24 blocks wide; those worlds keep them.
+        boolean precise = config.algorithm() >= GenerationConfig.ALGORITHM_SEAMLESS;
+        Climate.TargetPoint climate = precise ? preciseClimate(sampler, terrain, x, y, z, config.climateRegionSize())
+            : config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE) ? terrain
             : sampler.sample(NoiseTransforms.scaledCoordinate(x, config.climateRegionSize()), y,
                 NoiseTransforms.scaledCoordinate(z, config.climateRegionSize()));
 
@@ -99,11 +104,14 @@ public final class GenerationSampler {
             continentalness = plan.continentalness(x << 2, z << 2, Climate.unquantizeCoord(terrain.continentalness()));
         } else if (config.isLandShapeVanilla()) {
             continentalness = Climate.unquantizeCoord(terrain.continentalness());
+        } else if (precise && !config.isVanilla(WorldgenSetting.CONTINENT_SIZE)) {
+            continentalness = NoiseTransforms.continentalness(
+                Climate.unquantizeCoord(sampleScaled(sampler.continentalness(), x, y, z, config.continentSize())), config);
         } else {
             Climate.TargetPoint landShape = config.isVanilla(WorldgenSetting.CONTINENT_SIZE) ? terrain
                 : sampler.sample(NoiseTransforms.scaledCoordinate(x, config.continentSize()), y,
                     NoiseTransforms.scaledCoordinate(z, config.continentSize()));
-            continentalness = Climate.unquantizeCoord(landShape.continentalness()) + NoiseTransforms.oceanBias(config);
+            continentalness = NoiseTransforms.continentalness(Climate.unquantizeCoord(landShape.continentalness()), config);
         }
         if (applyLandShape && config.hasPlannedMountains()) {
             // Planned mountains on a Natural world, on top of Minecraft's own shape, as the terrain has them.
@@ -115,6 +123,22 @@ public final class GenerationSampler {
         long humidity = climate.humidity() + Climate.quantizeCoord((float) (config.humidity() * 0.65));
         return new Climate.TargetPoint(temperature, humidity, Climate.quantizeCoord((float) continentalness), terrain.erosion(),
             terrain.depth(), terrain.weirdness());
+    }
+
+    /** {@code terrain} with the temperature and humidity of climate regions {@code scale} times their size. */
+    private static Climate.TargetPoint preciseClimate(Climate.Sampler sampler, Climate.TargetPoint terrain, int x, int y, int z,
+        double scale) {
+        if (scale == 1.0) return terrain;
+        return new Climate.TargetPoint(sampleScaled(sampler.temperature(), x, y, z, scale),
+            sampleScaled(sampler.humidity(), x, y, z, scale), terrain.continentalness(), terrain.erosion(), terrain.depth(),
+            terrain.weirdness());
+    }
+
+    /** One climate input at a quart position, with its scale applied to the block position. */
+    private static long sampleScaled(DensityFunction function, int x, int y, int z, double scale) {
+        return Climate.quantizeCoord((float) function.compute(new DensityFunction.SinglePointContext(
+            NoiseTransforms.scaledCoordinate(QuartPos.toBlock(x), scale), QuartPos.toBlock(y),
+            NoiseTransforms.scaledCoordinate(QuartPos.toBlock(z), scale))));
     }
 
     /** Biome sampling exactly as mod versions 1.0.x did it, for worlds created with them. */

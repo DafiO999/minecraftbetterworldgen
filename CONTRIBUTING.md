@@ -22,7 +22,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Players keep the same world for months, so generation must never shift under them.
 
-- The same seed, settings and Minecraft version give the same world. If a change alters terrain or biomes, worlds created before it keep generating with the old behaviour, so no seams appear at the edge of explored land. See how 1.0.x worlds are handled in the [README](README.md#worlds-created-with-10x).
+- The same seed, settings and Minecraft version give the same world. If a change alters terrain or biomes, worlds created before it keep generating with the old behaviour, so no seams appear at the edge of explored land. See how older worlds are handled in the [README](README.md#worlds-created-with-older-versions).
 - A Natural world with every Advanced setting at Vanilla generates exactly like vanilla.
 - Only the Overworld changes. The Nether and the End stay vanilla.
 - Never reuse or renumber a setting's share `code`. Existing share codes, presets, `level.dat` settings and `server.json` keys keep loading.

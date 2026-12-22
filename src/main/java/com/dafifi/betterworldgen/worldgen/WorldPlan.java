@@ -43,8 +43,12 @@ public final class WorldPlan {
     private final double cellGap;
     private final double islandAmount;
     private final double lakeAmount;
+    /** How far cells are shifted, in cells: 0.5 puts the middle of a cell on the world origin, 0 puts a corner there. */
+    private final double cellShift;
     private final Map<Long, Cell> cells = new ConcurrentHashMap<>();
     private final GenerationConfig config;
+    /** Worlds from mod 1.1.0 to 1.5.2: features end at hard cut-offs. Kept so their new chunks match their old ones. */
+    private final boolean hardEdges;
 
     private record Key(long seed, GenerationConfig config) {}
 
@@ -52,14 +56,29 @@ public final class WorldPlan {
 
     record Range(double[] xs, double[] zs, double width, double minX, double minZ, double maxX, double maxZ) {}
 
-    /** One endless-shape cell: its continent with lakes, highlands and ranges, the islands around it, and an index. */
-    private record Cell(Index index) {}
+    /**
+     * One endless-shape cell: its continent with lakes, highlands and ranges, the islands around it, and an index.
+     * {@code middleX} and {@code middleZ} are the middle of the cell, not of the continent.
+     */
+    private record Cell(Index index, double middleX, double middleZ) {}
 
     // Upper bounds that keep per-column lookups cheap at the extreme ends of the option ranges.
     private static final int MAX_ISLANDS = 1500;
     private static final int MAX_CELL_ISLANDS = 150;
     private static final int MAX_LAKES = 200;
     private static final int MAX_HIGHLANDS = 60;
+
+    /** Land blobs are looked up this many radii from their centre; from {@link #LAND_FADE} on they sink to open ocean. */
+    private static final double BLOB_REACH = 1.8;
+    private static final double LAND_FADE = 1.4;
+    /** Foothills end 3 widths from a range, which {@link #accumulate}'s distance noise stretches to at most 4. */
+    private static final double RANGE_REACH = 4.0;
+    private static final double RANGE_REACH_HARD = 3.0;
+    /** Columns only look at their own and the 8 cells around it, so features fade out before 1.5 cells from the middle. */
+    private static final double CELL_FADE = 1.2;
+    private static final double CELL_REACH = 1.5;
+    /** Farthest the first planned continent's centre lies from the origin, in radii. */
+    private static final double SPAWN_CONTINENT_OFFSET = 0.4;
 
     /** The four planned values at one column. */
     static final class Sample {
@@ -76,6 +95,9 @@ public final class WorldPlan {
         double highland;
         /** 0 inside the designed area, 1 beyond its edge (Designed area and Island map shapes). */
         double outside;
+        /** The indexed features near the column and how much each cell's features count there, reused between columns. */
+        private final Index.Bucket[] buckets = new Index.Bucket[9];
+        private final double[] weights = new double[9];
     }
 
     /** The plan for a world, or {@code null} when the config does not use the designer. */
@@ -88,6 +110,8 @@ public final class WorldPlan {
     WorldPlan(GenerationConfig config, long worldSeed) {
         this.config = config;
         this.shape = config.worldShape();
+        this.hardEdges = config.algorithm() < GenerationConfig.ALGORITHM_SEAMLESS;
+        this.cellShift = this.shape == WorldgenSetting.SHAPE_ENDLESS && !this.hardEdges ? 0.5 : 0.0;
         this.seed = mix(worldSeed ^ 0x5DEECE66DL, (long) config.get(WorldgenSetting.LAYOUT_SEED));
         this.halfSize = config.get(WorldgenSetting.WORLD_SIZE) / 2.0;
         this.edgeMargin = Math.max(256.0, this.halfSize * 0.12);
@@ -112,7 +136,7 @@ public final class WorldPlan {
             this.index = null;
         } else {
             this.placeDesignedArea(config);
-            this.index = new Index(this.lands, this.lakes, this.highlands, this.ranges);
+            this.index = new Index(this.lands, this.lakes, this.highlands, this.ranges, this.rangeReach(), Box.EVERYWHERE);
         }
     }
 
@@ -225,36 +249,103 @@ public final class WorldPlan {
         s.highland = 0.0;
         s.outside = 0.0;
         if (this.shape == WorldgenSetting.SHAPE_ENDLESS || this.shape == WorldgenSetting.SHAPE_CLASSIC) {
-            int cx = (int) Math.floor(x / this.cellSize);
-            int cz = (int) Math.floor(z / this.cellSize);
+            int cx = (int) Math.floor(x / this.cellSize + this.cellShift);
+            int cz = (int) Math.floor(z / this.cellSize + this.cellShift);
+            int i = 0;
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
-                    Index.Bucket bucket = this.cell(cx + dx, cz + dz).index.bucket(x, z);
-                    if (bucket != null) this.accumulate(s, x, z, bucket.lands, bucket.lakes, bucket.highlands, bucket.ranges);
+                    Cell cell = this.cell(cx + dx, cz + dz);
+                    s.buckets[i] = cell.index.bucket(x, z);
+                    s.weights[i] = this.hardEdges ? 1.0 : smoothstep(CELL_REACH * this.cellSize, CELL_FADE * this.cellSize,
+                        Math.hypot(x - cell.middleX, z - cell.middleZ));
+                    i++;
                 }
             }
+            this.accumulate(s, x, z, i);
         } else {
-            Index.Bucket bucket = this.index.bucket(x, z);
-            if (bucket != null) this.accumulate(s, x, z, bucket.lands, bucket.lakes, bucket.highlands, bucket.ranges);
+            s.buckets[0] = this.index.bucket(x, z);
+            s.weights[0] = 1.0;
+            this.accumulate(s, x, z, 1);
             double edge = Math.max(Math.abs(x), Math.abs(z)) - this.halfSize;
             s.outside = smoothstep(-this.edgeMargin, this.edgeMargin, edge);
         }
         return s;
     }
 
-    private void accumulate(Sample s, int x, int z, List<Blob> lands, List<Blob> lakes, List<Blob> highlands, List<Range> ranges) {
-        for (Blob blob : lands) s.land = Math.max(s.land, this.blobValue(blob, x, z, this.coastline));
-        for (Blob lake : lakes) s.land -= 1.6 * Math.max(0.0, this.blobValue(lake, x, z, 0.5));
-        for (Blob highland : highlands) s.highland = Math.max(s.highland, Math.max(0.0, this.blobValue(highland, x, z, 0.7)));
+    /** Combines the features of the sample's first {@code count} buckets. */
+    private void accumulate(Sample s, int x, int z, int count) {
+        if (this.hardEdges) {
+            for (int i = 0; i < count; i++) if (s.buckets[i] != null) this.accumulateHardEdges(s, x, z, s.buckets[i]);
+            return;
+        }
+        double coast = 1.0;
+        if (this.shape != WorldgenSetting.SHAPE_CLASSIC) {
+            // All land before any lake or mountain, so the result does not depend on the order of the cells.
+            for (int i = 0; i < count; i++) {
+                if (s.buckets[i] == null || s.weights[i] <= 0.0) continue;
+                for (Blob blob : s.buckets[i].lands) s.land = Math.max(s.land, lerp(-1.0, this.landValue(blob, x, z), s.weights[i]));
+            }
+            for (int i = 0; i < count; i++) {
+                if (s.buckets[i] == null || s.weights[i] <= 0.0) continue;
+                for (Blob lake : s.buckets[i].lakes) s.land -= 1.6 * s.weights[i] * Math.max(0.0, this.blobValue(lake, x, z, 0.5));
+            }
+            if (s.land <= 0.0) return;
+            // Mountains and highlands rise from the shore instead of starting as a wall on it.
+            coast = smoothstep(0.0, 0.25, s.land);
+        }
+        // On a Natural world Minecraft places the land, so ranges and highlands are not limited to a planned continent.
+        for (int i = 0; i < count; i++) {
+            Index.Bucket bucket = s.buckets[i];
+            double weight = s.weights[i];
+            if (bucket == null || weight <= 0.0) continue;
+            for (Blob highland : bucket.highlands) {
+                s.highland = Math.max(s.highland, weight * Math.max(0.0, this.blobValue(highland, x, z, 0.7)));
+            }
+            for (Range range : bucket.ranges) {
+                if (isBeyond(range, x, z, range.width * RANGE_REACH)) continue;
+                double distance = this.noisyDistance(range, x, z);
+                s.mountain = Math.max(s.mountain, weight * smoothstep(range.width, range.width * 0.25, distance));
+                s.foothill = Math.max(s.foothill, weight * smoothstep(range.width * 3.0, range.width, distance));
+            }
+        }
+        s.mountain *= coast;
+        s.highland *= coast;
+        s.foothill *= smoothstep(0.0, 0.1, this.shape == WorldgenSetting.SHAPE_CLASSIC ? 1.0 : s.land);
+    }
+
+    /** {@link #accumulate} for one cell as mod 1.1.0 to 1.5.2 did it. Do not change: existing worlds depend on it. */
+    private void accumulateHardEdges(Sample s, int x, int z, Index.Bucket bucket) {
+        for (Blob blob : bucket.lands) s.land = Math.max(s.land, this.blobValue(blob, x, z, this.coastline));
+        for (Blob lake : bucket.lakes) s.land -= 1.6 * Math.max(0.0, this.blobValue(lake, x, z, 0.5));
+        for (Blob highland : bucket.highlands) s.highland = Math.max(s.highland, Math.max(0.0, this.blobValue(highland, x, z, 0.7)));
         if (s.land <= 0.0) return;
-        for (Range range : ranges) {
-            double reach = range.width * 3.0;
-            if (x < range.minX - reach || x > range.maxX + reach || z < range.minZ - reach || z > range.maxZ + reach) continue;
-            double distance = distanceToRange(range, x, z) * (1.0 + 0.25 * fbm(this.seed ^ 0x3C6EF372FE94F82BL, x, z, range.width * 1.5, 2));
+        for (Range range : bucket.ranges) {
+            if (isBeyond(range, x, z, range.width * RANGE_REACH_HARD)) continue;
+            double distance = this.noisyDistance(range, x, z);
             s.mountain = Math.max(s.mountain, smoothstep(range.width, range.width * 0.25, distance));
             s.foothill = Math.max(s.foothill, smoothstep(range.width * 3.0, range.width, distance));
         }
         s.mountain *= smoothstep(0.0, 0.25, s.land);
+    }
+
+    private double rangeReach() {
+        return this.hardEdges ? RANGE_REACH_HARD : RANGE_REACH;
+    }
+
+    private static boolean isBeyond(Range range, int x, int z, double reach) {
+        return x < range.minX - reach || x > range.maxX + reach || z < range.minZ - reach || z > range.maxZ + reach;
+    }
+
+    private double noisyDistance(Range range, int x, int z) {
+        return distanceToRange(range, x, z) * (1.0 + 0.25 * fbm(this.seed ^ 0x3C6EF372FE94F82BL, x, z, range.width * 1.5, 2));
+    }
+
+    /** {@link #blobValue} for land, sinking to open ocean at the end of the lookup so rough coasts are never cut off straight. */
+    private double landValue(Blob blob, int x, int z) {
+        double value = this.blobValue(blob, x, z, this.coastline);
+        double distance = Math.hypot(x - blob.x, z - blob.z);
+        if (distance <= blob.radius * LAND_FADE) return value;
+        return lerp(value, -1.0, smoothstep(blob.radius * LAND_FADE, blob.radius * BLOB_REACH, distance));
     }
 
     /** 1 at a blob's centre, 0 at its (noisy) edge, negative outside. */
@@ -262,7 +353,7 @@ public final class WorldPlan {
         double r = blob.radius;
         double dx = x - blob.x;
         double dz = z - blob.z;
-        double reach = r * 1.8;
+        double reach = r * BLOB_REACH;
         if (dx > reach || dx < -reach || dz > reach || dz < -reach) return -1.0;
         // Domain warping turns circles into irregular landmasses; the finer noise roughens the coastline.
         double warp = r * (0.25 + 0.2 * raggedness);
@@ -316,6 +407,13 @@ public final class WorldPlan {
                     bestX = cx;
                     bestZ = cz;
                 }
+            }
+            if (continents.isEmpty() && !this.hardEdges) {
+                // The first continent covers the origin, where players spawn, however large and empty the area is.
+                double distance = Math.hypot(bestX, bestZ);
+                double pull = Math.min(1.0, r * SPAWN_CONTINENT_OFFSET / Math.max(1.0, distance));
+                bestX *= pull;
+                bestZ *= pull;
             }
             Blob continent = new Blob(bestX, bestZ, r, rng.next());
             continents.add(continent);
@@ -410,9 +508,12 @@ public final class WorldPlan {
         Rng rng = new Rng(mix(mix(this.seed, cx), cz));
         double radius = this.cellRadius;
         double gap = this.cellGap;
-        double jitter = gap * 0.4;
-        double x = (cx + 0.5) * this.cellSize + rng.range(-jitter, jitter);
-        double z = (cz + 0.5) * this.cellSize + rng.range(-jitter, jitter);
+        double middleX = (cx + 0.5 - this.cellShift) * this.cellSize;
+        double middleZ = (cz + 0.5 - this.cellShift) * this.cellSize;
+        // The continent at the origin stays in the middle of its cell, so players always spawn on it.
+        double jitter = this.cellShift != 0.0 && cx == 0 && cz == 0 ? 0.0 : gap * 0.4;
+        double x = middleX + rng.range(-jitter, jitter);
+        double z = middleZ + rng.range(-jitter, jitter);
         List<Blob> lands = new ArrayList<>();
         List<Blob> lakes = new ArrayList<>();
         List<Blob> highlands = new ArrayList<>();
@@ -428,12 +529,20 @@ public final class WorldPlan {
             double distance = continent.radius * 1.35 + r + rng.range(0, Math.max(1.0, gap * 0.5 - r));
             lands.add(new Blob(x + Math.cos(angle) * distance, z + Math.sin(angle) * distance, r, rng.next()));
         }
-        cell = new Cell(new Index(lands, lakes, highlands, ranges));
+        // Only columns up to 1.5 cells away look at this cell. Without that limit, wide ranges in tiny cells would fill
+        // thousands of buckets per cell.
+        double reach = CELL_REACH * this.cellSize;
+        Box visible = new Box(middleX - reach, middleZ - reach, middleX + reach, middleZ + reach);
+        cell = new Cell(new Index(lands, lakes, highlands, ranges, this.rangeReach(), visible), middleX, middleZ);
         this.cells.put(key, cell);
         return cell;
     }
 
     // ------------------------------------------------------------------ spatial index for designed areas
+
+    private record Box(double minX, double minZ, double maxX, double maxZ) {
+        static final Box EVERYWHERE = new Box(-Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE);
+    }
 
     private static final class Index {
         private static final double BUCKET = 512.0;
@@ -450,12 +559,12 @@ public final class WorldPlan {
             final List<Range> ranges = new ArrayList<>();
         }
 
-        /** Buckets covering the features' own bounds, so cells far from the origin stay small. */
-        Index(List<Blob> lands, List<Blob> lakes, List<Blob> highlands, List<Range> ranges) {
+        /** Buckets covering the features' own bounds inside {@code limit}, so cells far from the origin stay small. */
+        Index(List<Blob> lands, List<Blob> lakes, List<Blob> highlands, List<Range> ranges, double rangeReach, Box limit) {
             double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE;
             for (List<Blob> blobs : List.of(lands, lakes, highlands)) {
                 for (Blob blob : blobs) {
-                    double reach = blob.radius * 1.8;
+                    double reach = blob.radius * BLOB_REACH;
                     x0 = Math.min(x0, blob.x - reach);
                     z0 = Math.min(z0, blob.z - reach);
                     x1 = Math.max(x1, blob.x + reach);
@@ -463,13 +572,17 @@ public final class WorldPlan {
                 }
             }
             for (Range range : ranges) {
-                double reach = range.width * 3.0;
+                double reach = range.width * rangeReach;
                 x0 = Math.min(x0, range.minX - reach);
                 z0 = Math.min(z0, range.minZ - reach);
                 x1 = Math.max(x1, range.maxX + reach);
                 z1 = Math.max(z1, range.maxZ + reach);
             }
-            if (x0 > x1) {
+            x0 = Math.max(x0, limit.minX);
+            z0 = Math.max(z0, limit.minZ);
+            x1 = Math.min(x1, limit.maxX);
+            z1 = Math.min(z1, limit.maxZ);
+            if (x0 > x1 || z0 > z1) {
                 x0 = z0 = 0;
                 x1 = z1 = 1;
             }
@@ -478,11 +591,11 @@ public final class WorldPlan {
             this.sizeX = cellOf(x1) - this.minX + 1;
             this.sizeZ = cellOf(z1) - this.minZ + 1;
             this.buckets = new Bucket[this.sizeX * this.sizeZ];
-            for (Blob blob : lands) this.add(blob.x, blob.z, blob.radius * 1.8, bucket -> bucket.lands.add(blob));
-            for (Blob blob : lakes) this.add(blob.x, blob.z, blob.radius * 1.8, bucket -> bucket.lakes.add(blob));
-            for (Blob blob : highlands) this.add(blob.x, blob.z, blob.radius * 1.8, bucket -> bucket.highlands.add(blob));
+            for (Blob blob : lands) this.add(blob.x, blob.z, blob.radius * BLOB_REACH, bucket -> bucket.lands.add(blob));
+            for (Blob blob : lakes) this.add(blob.x, blob.z, blob.radius * BLOB_REACH, bucket -> bucket.lakes.add(blob));
+            for (Blob blob : highlands) this.add(blob.x, blob.z, blob.radius * BLOB_REACH, bucket -> bucket.highlands.add(blob));
             for (Range range : ranges) {
-                double reach = range.width * 3.0;
+                double reach = range.width * rangeReach;
                 this.addBox(range.minX - reach, range.minZ - reach, range.maxX + reach, range.maxZ + reach,
                     bucket -> bucket.ranges.add(range));
             }
@@ -493,11 +606,10 @@ public final class WorldPlan {
         }
 
         private void addBox(double x0, double z0, double x1, double z1, java.util.function.Consumer<Bucket> action) {
-            for (int bx = cellOf(x0); bx <= cellOf(x1); bx++) {
-                for (int bz = cellOf(z0); bz <= cellOf(z1); bz++) {
-                    int ix = bx - this.minX;
-                    int iz = bz - this.minZ;
-                    if (ix < 0 || iz < 0 || ix >= this.sizeX || iz >= this.sizeZ) continue;
+            int lastX = Math.min(cellOf(x1) - this.minX, this.sizeX - 1);
+            int lastZ = Math.min(cellOf(z1) - this.minZ, this.sizeZ - 1);
+            for (int ix = Math.max(cellOf(x0) - this.minX, 0); ix <= lastX; ix++) {
+                for (int iz = Math.max(cellOf(z0) - this.minZ, 0); iz <= lastZ; iz++) {
                     int i = ix * this.sizeZ + iz;
                     if (this.buckets[i] == null) this.buckets[i] = new Bucket();
                     action.accept(this.buckets[i]);

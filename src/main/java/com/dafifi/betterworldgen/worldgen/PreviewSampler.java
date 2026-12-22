@@ -37,7 +37,7 @@ public final class PreviewSampler {
         this.generator = generator;
         NoiseGeneratorSettings settings = generator.generatorSettings().value();
         this.heightAccessor = LevelHeightAccessor.create(settings.noiseSettings().minY(), settings.noiseSettings().height());
-        this.state = new WorldgenRuntime.State(config.withAlgorithm(GenerationConfig.ALGORITHM_CURRENT), seed);
+        this.state = new WorldgenRuntime.State(config, seed);
         WorldgenRuntime.State previous = WorldgenRuntime.threadOverride();
         WorldgenRuntime.setThreadOverride(this.state);
         try {

@@ -110,9 +110,12 @@ Built-in preset ids: `vanilla`, `pangaea`, `continents`, `island_map`, `island_c
 
 Only newly created worlds read this file. Existing worlds keep the settings saved in their `level.dat`.
 
-### Worlds created with 1.0.x
+### Worlds created with older versions
 
-Worlds created with mod version 1.0.x keep generating new chunks with their original algorithm, so no seams appear. New worlds use the current algorithm, which fixes flattened continentalness, slow chunk generation at low roughness and inland seas from lowered mountains. Minecraft 26.3 removed the noise system the old algorithm depended on, so on 26.3 those worlds switch to the current algorithm and a warning is logged.
+A world keeps the generation of the mod version that created it, so new chunks always line up with explored land:
+
+- **1.1.0 to 1.5.2:** Endless, Region and Island map layouts and planned mountains keep their arrangement, including the straight edges and the ocean at spawn that some of them had. New worlds don't have those.
+- **1.0.x:** these worlds keep their original algorithm. New worlds use the current one, which fixes flattened continentalness, slow chunk generation at low roughness and inland seas from lowered mountains. Minecraft 26.3 removed the noise system the old algorithm depended on, so from 26.3 on those worlds switch to the 1.1.0 algorithm and a warning is logged.
 
 ## Compatibility
 
@@ -178,7 +181,7 @@ You need Java 17, 21 and 25; Gradle downloads missing toolchains. The Gradle wra
 ### Testing
 
 - `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
-- `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column.
+- `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column. A scenario can set its own `seed`.
 - CI runs on every push to `main` and every pull request. Each target gets its own job, five at a time: build, unit tests and smoke test, plus design tests on the oldest and newest Minecraft version of each loader. A last job collects the jars and checks them. For `v*` tags it then publishes the jars on GitHub Releases and uploads them to CurseForge.
 - `BWG_BUILD_ONLY=<target> ./gradlew …` includes just that target in the build, as each CI job does.
 

@@ -16,7 +16,7 @@
 //$$ /**
  //$$ * Minecraft 26.3+ version: wraps one of vanilla's named Overworld noise functions (continents, erosion, ridges, offset,
  //$$ * jaggedness, 3D noise) while the density function compiler inlines it, and transforms its value. Algorithm 1 worlds
- //$$ * generate with the current algorithm here, because 26.3 rewrote the noise system that algorithm depended on.
+ //$$ * generate with algorithm 2 here, because 26.3 rewrote the noise system that algorithm depended on.
  //$$ */
 //$$ public final class NoiseAxisFunction implements DensityFunction {
     //$$ public enum Axis {
@@ -52,7 +52,9 @@
     //$$ /** Returns a wrapper for the function, or {@code null} when the active settings leave this axis unchanged. */
     //$$ public static DensityFunction create(Axis axis, DensityFunction function) {
         //$$ WorldgenRuntime.State state = WorldgenRuntime.active();
-        //$$ GenerationConfig config = state.config().withAlgorithm(GenerationConfig.ALGORITHM_CURRENT);
+        //$$ // Always the algorithm these worlds got on 26.3 so far, not the newest one, so their terrain keeps matching.
+        //$$ GenerationConfig config = state.config().isLegacy() ? state.config().withAlgorithm(GenerationConfig.ALGORITHM_WIRED)
+            //$$ : state.config();
         //$$ WorldPlan plan = axis.usesPlan() ? WorldPlan.of(config, state.seed()) : null;
         //$$ boolean changed = switch (axis) {
             //$$ case CONTINENTS -> !config.isLandShapeVanilla();
@@ -75,7 +77,7 @@
         //$$ if (this.plan != null && !this.config.isDesigned()) {
             //$$ // Planned mountains on a Natural world: Minecraft's own shape first, the planned ranges on top.
             //$$ return (float) switch (this.axis) {
-                //$$ case CONTINENTS -> this.plan.continentalness(blockX, blockZ, value + NoiseTransforms.oceanBias(this.config));
+                //$$ case CONTINENTS -> this.plan.continentalness(blockX, blockZ, NoiseTransforms.continentalness(value, this.config));
                 //$$ case EROSION -> NoiseTransforms.erosion(this.plan.erosion(blockX, blockZ, value), this.config);
                 //$$ case TECTONIC_CONTINENTS -> this.plan.tectonicContinentalness(blockX, blockZ,
                     //$$ NoiseTransforms.tectonicContinentalness(value, this.config));
@@ -97,7 +99,7 @@
 
     //$$ float transform(float value) {
         //$$ return (float) switch (this.axis) {
-            //$$ case CONTINENTS -> value + NoiseTransforms.oceanBias(this.config);
+            //$$ case CONTINENTS -> NoiseTransforms.continentalness(value, this.config);
             //$$ case EROSION -> NoiseTransforms.erosion(value, this.config);
             //$$ case RIDGES -> NoiseTransforms.weirdness(value, this.config);
             //$$ case BASE_3D -> value * this.config.terrainRoughness();
@@ -267,7 +269,7 @@ public final class NoiseAxisFunction implements DensityFunction {
                 // 1.0.x sampled the scaled position with the unwired function, whose noises were never seeded.
                 // Worlds created then keep that behaviour so newly generated chunks still match the old ones.
                 DensityFunction sampler = this.config.isLegacy() ? this.unwired : this.delegate;
-                double value = this.sampleScaled(sampler, context) + NoiseTransforms.oceanBias(this.config);
+                double value = NoiseTransforms.continentalness(this.sampleScaled(sampler, context), this.config);
                 // Planned mountains on a Natural world come on top of Minecraft's own shape.
                 yield this.plan != null ? this.plan.continentalness(context.blockX(), context.blockZ(), value) : value;
             }

@@ -39,6 +39,18 @@ class NoiseTransformsTest {
     }
 
     @Test
+    void moreOceanDoesNotRaiseMushroomIslands() {
+        GenerationConfig ocean = V.with(WorldgenSetting.OCEAN_AMOUNT, 3.0);
+        assertMonotonic(v -> NoiseTransforms.continentalness(v, ocean), "ocean_amount=3");
+        assertEquals(-1.0, NoiseTransforms.continentalness(-0.6, ocean), 1e-12, "deep ocean stays deep ocean");
+        assertEquals(-1.1, NoiseTransforms.continentalness(-1.1, ocean), 1e-12, "Minecraft's own mushroom islands stay");
+        assertEquals(0.3 - 0.64, NoiseTransforms.continentalness(0.3, ocean), 1e-12);
+        GenerationConfig before = ocean.withAlgorithm(GenerationConfig.ALGORITHM_WIRED);
+        assertEquals(-1.24, NoiseTransforms.continentalness(-0.6, before), 1e-12, "older worlds keep theirs");
+        assertEquals(-1.2, NoiseTransforms.continentalness(-1.2, V), 1e-12);
+    }
+
+    @Test
     void wideRiversWidenTheValleyBand() {
         GenerationConfig wide = V.with(WorldgenSetting.RIVER_WIDTH, 3.0);
         // A weirdness that is outside vanilla's river band (|w| < 0.05) falls inside it after widening.

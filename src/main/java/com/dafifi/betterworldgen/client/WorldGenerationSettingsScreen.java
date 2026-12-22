@@ -519,7 +519,10 @@ public final class WorldGenerationSettingsScreen extends BaseScreen {
         Component presetName = Component.translatable(this.selectedPreset.translationKey());
         this.footerButton(x, y, each, WorldgenIcons.Action.DONE, CommonComponents.GUI_DONE, null, null, ignored -> this.onClose());
         this.footerButton(x + step, y, each, WorldgenIcons.Action.RESET, Component.translatable("betterworldgen.reset"), null, null,
-            ignored -> this.applyPreset(GenerationConfig.VANILLA));
+            ignored -> {
+                this.selectedPreset = BuiltInPreset.VANILLA;
+                this.applyPreset(GenerationConfig.VANILLA);
+            });
         this.footerButton(x + step * 2, y, each, WorldgenIcons.Action.RANDOMIZE, Component.translatable("betterworldgen.randomize"),
             null, null, ignored -> this.randomize());
         this.footerButton(x + step * 3, y, each, WorldgenIcons.Action.PRESETS, Component.translatable("betterworldgen.saved_presets"),

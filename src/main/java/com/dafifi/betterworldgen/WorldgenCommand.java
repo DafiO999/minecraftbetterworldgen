@@ -25,7 +25,8 @@ final class WorldgenCommand {
         }
         context.getSource().sendSuccess(() -> Component.translatable("betterworldgen.command.header"), false);
         for (WorldgenSetting setting : WorldgenSetting.all()) {
-            if (config.isVanilla(setting)) continue;
+            // Leftover designer values that a Natural world ignores would only confuse here; summary() skips them too.
+            if (config.isVanilla(setting) || !config.uses(setting) || !setting.isAvailable()) continue;
             context.getSource().sendSuccess(() -> Component.literal("  ")
                 .append(Component.translatable(setting.translationKey()))
                 .append(": " + setting.formatDisplay(config.get(setting))), false);

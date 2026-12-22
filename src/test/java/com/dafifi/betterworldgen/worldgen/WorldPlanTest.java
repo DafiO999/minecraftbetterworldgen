@@ -253,4 +253,103 @@ class WorldPlanTest {
         assertEquals(-0.7, plan.tectonicContinentalness(30000, 30000, -0.7), 1e-9);
         assertEquals(0.05, plan.tectonicErosion(30000, 30000, 0.05), 1e-9);
     }
+
+    private static GenerationConfig endless() {
+        return GenerationConfig.VANILLA.with(WorldgenSetting.WORLD_SHAPE, WorldgenSetting.SHAPE_ENDLESS);
+    }
+
+    /**
+     * The biggest cut along a line of columns: a step between two neighbouring columns that is much larger than the steps
+     * on both sides of it. Steep slopes spread over several columns; only a feature that ends abruptly makes a cut.
+     */
+    private static double largestCut(java.util.function.IntToDoubleFunction values, int from, int to) {
+        double largest = 0.0;
+        double[] v = {values.applyAsDouble(from), values.applyAsDouble(from + 1), values.applyAsDouble(from + 2), 0.0};
+        for (int i = from + 3; i <= to; i++) {
+            v[3] = values.applyAsDouble(i);
+            double step = Math.abs(v[2] - v[1]);
+            double around = Math.max(Math.abs(v[1] - v[0]), Math.abs(v[3] - v[2]));
+            if (step > 3.0 * around + 0.02) largest = Math.max(largest, step);
+            v[0] = v[1];
+            v[1] = v[2];
+            v[2] = v[3];
+        }
+        return largest;
+    }
+
+    @Test
+    void layoutsHaveNoStraightSeams() {
+        GenerationConfig[] configs = {
+            BuiltInPreset.PANGAEA.config(), BuiltInPreset.CONTINENTS.config(), BuiltInPreset.ISLAND_CHAINS.config(), endless(),
+            endless().with(WorldgenSetting.COASTLINE, 2), area(3, 1500),
+            GenerationConfig.VANILLA.with(WorldgenSetting.PLANNED_MOUNTAINS, WorldgenSetting.MOUNTAINS_PLANNED),
+        };
+        for (GenerationConfig config : configs) {
+            for (long seed = 1; seed <= 3; seed++) {
+                WorldPlan plan = new WorldPlan(config, seed);
+                for (int line = -5000; line <= 5000; line += 1009) {
+                    int fixed = line;
+                    String where = " at line " + line + ", seed " + seed + ", " + config;
+                    // The shore itself is a deliberate 0.04 step that follows the coastline.
+                    double land = Math.max(largestCut(x -> plan.continentalness(x, fixed, 0.1), -5000, 5000),
+                        largestCut(z -> plan.continentalness(fixed, z, 0.1), -5000, 5000));
+                    assertTrue(land < 0.08, "continentalness is cut by " + land + where);
+                    double erosion = Math.max(largestCut(x -> plan.erosion(x, fixed, 0.1), -5000, 5000),
+                        largestCut(z -> plan.erosion(fixed, z, 0.1), -5000, 5000));
+                    assertTrue(erosion < 0.08, "erosion is cut by " + erosion + where);
+                }
+            }
+        }
+    }
+
+    @Test
+    void playersSpawnOnPlannedLand() {
+        GenerationConfig[] configs = {
+            endless(), endless().with(WorldgenSetting.CONTINENT_RADIUS, 4000).with(WorldgenSetting.OCEAN_GAP, 4000),
+            endless().with(WorldgenSetting.CONTINENT_RADIUS, 500).with(WorldgenSetting.OCEAN_GAP, 16000),
+            BuiltInPreset.ISLAND_CHAINS.config(), area(1, 1500), area(3, 1000).with(WorldgenSetting.WORLD_SIZE, 65536),
+            BuiltInPreset.ISLAND_MAP.config(),
+        };
+        for (GenerationConfig config : configs) {
+            for (long seed = 1; seed <= 40; seed++) {
+                WorldPlan plan = new WorldPlan(config, seed);
+                double land = -1.0;
+                for (int x = -512; x <= 512; x += 64) {
+                    for (int z = -512; z <= 512; z += 64) land = Math.max(land, plan.sample(x, z).land);
+                }
+                assertTrue(land > 0.1, "no planned land within 512 blocks of the origin for seed " + seed + ", " + config);
+            }
+        }
+    }
+
+    /** Fingerprints recorded with mod 1.5.2: worlds created with it must keep generating the same land. */
+    @Test
+    void worldsFromBeforeTheSeamlessAlgorithmStayTheSame() {
+        GenerationConfig rough = endless().with(WorldgenSetting.COASTLINE, 2).with(WorldgenSetting.FOOTHILLS, 2)
+            .with(WorldgenSetting.HIGHLANDS, 2).with(WorldgenSetting.LAKES, 2);
+        GenerationConfig tiny = endless().with(WorldgenSetting.CONTINENT_RADIUS, 100).with(WorldgenSetting.OCEAN_GAP, 50)
+            .with(WorldgenSetting.ISLANDS, 3).with(WorldgenSetting.RANGE_WIDTH, 1000);
+        GenerationConfig natural = GenerationConfig.VANILLA.with(WorldgenSetting.PLANNED_MOUNTAINS, 1)
+            .with(WorldgenSetting.MOUNTAIN_RANGES, 5);
+        assertEquals(0xfe69da3cc0e5e832L, fingerprint(BuiltInPreset.PANGAEA.config()));
+        assertEquals(0x8c4dcbf395a4e469L, fingerprint(BuiltInPreset.CONTINENTS.config()));
+        assertEquals(0xbccf09d5058e1ac4L, fingerprint(BuiltInPreset.ISLAND_MAP.config()));
+        assertEquals(0xcfa78ab37c8b5035L, fingerprint(BuiltInPreset.ISLAND_CHAINS.config()));
+        assertEquals(0x499b29b189dea3e0L, fingerprint(natural));
+        assertEquals(0x5e63f918caa65348L, fingerprint(rough));
+        assertEquals(0x3878927861e6b921L, fingerprint(tiny));
+    }
+
+    private static long fingerprint(GenerationConfig config) {
+        WorldPlan plan = new WorldPlan(config.withAlgorithm(GenerationConfig.ALGORITHM_WIRED), SEED);
+        long hash = 0;
+        for (int x = -6000; x <= 6000; x += 61) {
+            for (int z = -6000; z <= 6000; z += 61) {
+                hash = hash * 31 + Math.round(plan.continentalness(x, z, 0.1) * 1e6);
+                hash = hash * 31 + Math.round(plan.erosion(x, z, 0.1) * 1e6);
+                hash = hash * 31 + Math.round(plan.tectonicErosion(x, z, 0.1) * 1e6);
+            }
+        }
+        return hash;
+    }
 }

@@ -1,3 +1,18 @@
+# 1.5.3
+
+## Fixes for new worlds
+- Endless, Region and Island Map worlds now start on land. Large or sparse layouts, and sometimes default Endless worlds, could put you in the middle of the ocean.
+- Coasts, seabeds and mountains no longer end in straight walls in planned layouts.
+- Planned mountain ranges on Natural worlds are no longer cut off in the middle of dry land.
+- A high Ocean Amount no longer fills the ocean with mushroom islands. Minecraft's own mushroom islands stay.
+- Enlarged climate regions and continents no longer have square biome borders on Minecraft 1.20.1 to 26.2.
+
+Because of these fixes, the same seed and settings can give a different new world than in 1.5.2. Existing worlds keep their terrain, so new chunks still line up with explored land.
+
+## Other fixes
+- `/betterworldgen info` only lists the settings a world uses.
+- **Reset** also resets the name on the built-in preset button.
+
 # 1.5.2
 
 - Minecraft 26.4 on Fabric, Forge and NeoForge. NeoForge for 26.4 is still in beta, so the NeoForge 26.4 jar needs NeoForge 26.4.0.31-beta or newer.

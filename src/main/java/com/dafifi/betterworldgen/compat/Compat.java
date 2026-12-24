@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 //#if MC >= 26.3
@@ -102,6 +104,15 @@ public final class Compat {
         //$$ return source.createResolver(sampler).getNoiseBiome(quartX, quartY, quartZ);
         //#else
         return source.getNoiseBiome(quartX, quartY, quartZ, sampler);
+        //#endif
+    }
+
+    /** The biome stored in a generated chunk at a quart position. */
+    public static Holder<Biome> storedBiome(ChunkAccess chunk, int quartX, int quartY, int quartZ) {
+        //#if MC >= 26.4
+        //$$ return chunk.getBiome(QuartPos.toBlock(quartX), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ));
+        //#else
+        return chunk.getNoiseBiome(quartX, quartY, quartZ);
         //#endif
     }
 

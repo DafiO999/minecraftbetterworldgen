@@ -33,8 +33,8 @@ for version in "${versions[@]}"; do
     rm -f "$dir/config/betterworldgen/selftest.json"
     log="$dir/logs/latest.log"
     if [ -f "$log" ] && grep -q "BWG-SELFTEST result=ok" "$log"; then
-        grep -o "BWG-SELFTEST \(world\|preview_match\|scenario\|spawn\|chunk_ms\).*" "$log" | sed "s/^BWG-SELFTEST /[$version] /"
-        if grep -q "preview_match=MISMATCH" "$log"; then status=1; fi
+        grep -o "BWG-SELFTEST \(world\|preview_match\|scenario\|spawn\|chunk_ms\|chunk_biomes\).*" "$log" | sed "s/^BWG-SELFTEST /[$version] /"
+        if grep -q "\(preview_match\|chunk_biomes\)=MISMATCH" "$log"; then status=1; fi
     else
         echo "[$version] FAILED - see $log and $gradle_log"
         grep -hE "ERROR|Exception|error:" "$log" "$gradle_log" 2>/dev/null | head -10

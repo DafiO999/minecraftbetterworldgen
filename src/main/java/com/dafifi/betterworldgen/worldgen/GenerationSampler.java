@@ -79,9 +79,12 @@ public final class GenerationSampler {
      * world generation mod routes continentalness through its own files (Terralith), the sampler already reads the
      * transformed value; when a mod replaces it (Tectonic), the terrain ignores the land-shape controls. Either way the
      * sampler's value is the one the terrain was built from and is used as it is.
+     *
+     * <p>{@code distant} samples the scaled positions. It is {@code sampler} itself, except for a sampler that caches one
+     * chunk: inside that chunk the cache rounds positions to 4 blocks.
      */
-    public static Climate.TargetPoint sampleClimate(Climate.Sampler sampler, int x, int y, int z, WorldgenRuntime.State state,
-        boolean applyLandShape) {
+    public static Climate.TargetPoint sampleClimate(Climate.Sampler sampler, Climate.Sampler distant, int x, int y, int z,
+        WorldgenRuntime.State state, boolean applyLandShape) {
         GenerationConfig config = state.config();
         if (config.isVanilla()) return sampler.sample(x, y, z);
         if (config.isLegacy() && applyLandShape) return sampleClimateLegacy(sampler, x, y, z, config);
@@ -90,7 +93,7 @@ public final class GenerationSampler {
         // Stretched regions are sampled at block precision, like the terrain. Until mod 1.5.2 they were sampled in steps
         // of 4 blocks, which stretched into square biome borders up to 24 blocks wide; those worlds keep them.
         boolean precise = config.algorithm() >= GenerationConfig.ALGORITHM_SEAMLESS;
-        Climate.TargetPoint climate = precise ? preciseClimate(sampler, terrain, x, y, z, config.climateRegionSize())
+        Climate.TargetPoint climate = precise ? preciseClimate(distant, terrain, x, y, z, config.climateRegionSize())
             : config.isVanilla(WorldgenSetting.CLIMATE_REGION_SIZE) ? terrain
             : sampler.sample(NoiseTransforms.scaledCoordinate(x, config.climateRegionSize()), y,
                 NoiseTransforms.scaledCoordinate(z, config.climateRegionSize()));
@@ -106,7 +109,7 @@ public final class GenerationSampler {
             continentalness = Climate.unquantizeCoord(terrain.continentalness());
         } else if (precise && !config.isVanilla(WorldgenSetting.CONTINENT_SIZE)) {
             continentalness = NoiseTransforms.continentalness(
-                Climate.unquantizeCoord(sampleScaled(sampler.continentalness(), x, y, z, config.continentSize())), config);
+                Climate.unquantizeCoord(sampleScaled(distant.continentalness(), x, y, z, config.continentSize())), config);
         } else {
             Climate.TargetPoint landShape = config.isVanilla(WorldgenSetting.CONTINENT_SIZE) ? terrain
                 : sampler.sample(NoiseTransforms.scaledCoordinate(x, config.continentSize()), y,

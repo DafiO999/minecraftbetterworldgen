@@ -114,6 +114,7 @@ Only newly created worlds read this file. Existing worlds keep the settings save
 
 A world keeps the generation of the mod version that created it, so new chunks always line up with explored land:
 
+- **1.1.0 to 1.5.3, before Minecraft 26.3:** biomes in new chunks don't follow the layout and climate settings, so ocean biomes can appear on land and forests on the seabed. New worlds get matching biomes.
 - **1.1.0 to 1.5.2:** Endless, Region and Island map layouts and planned mountains keep their arrangement, including the straight edges and the ocean at spawn that some of them had. New worlds don't have those.
 - **1.0.x:** these worlds keep their original algorithm. New worlds use the current one, which fixes flattened continentalness, slow chunk generation at low roughness and inland seas from lowered mountains. Minecraft 26.3 removed the noise system the old algorithm depended on, so from 26.3 on those worlds switch to the 1.1.0 algorithm and a warning is logged.
 
@@ -180,7 +181,7 @@ You need Java 17, 21 and 25; Gradle downloads missing toolchains. The Gradle wra
 
 ### Testing
 
-- `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time.
+- `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time. It fails if generated chunks don't have the biomes the settings ask for.
 - `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column. A scenario can set its own `seed`.
 - CI runs on every push to `main` and every pull request. Each target gets its own job, five at a time: build, unit tests and smoke test, plus design tests on the oldest and newest Minecraft version of each loader. A last job collects the jars and checks them. For `v*` tags it then publishes the jars on GitHub Releases and uploads them to CurseForge.
 - `BWG_BUILD_ONLY=<target> ./gradlew …` includes just that target in the build, as each CI job does.

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 target="$1"
 preset="${2:-vanilla}"
 seed="${3:-12345}"
-algorithm="${4:-3}"
+algorithm="${4:-4}"
 settings="${5:-{\}}"
 dir="versions/$target/run/selftest"
 rm -rf "$dir/world" "$dir/logs"
@@ -25,6 +25,10 @@ log="$dir/smoke-$preset-a$algorithm-$(printf %s "$settings" | md5sum | cut -c1-6
 ./gradlew ":$target:runSelftest" --console=plain > "$log" 2>&1 || true
 if grep -q "BWG-SELFTEST result=ok" "$log"; then
     grep -o "BWG-SELFTEST .*" "$log" | sed "s/^/[$target $preset a$algorithm] /"
+    if grep -q "chunk_biomes=MISMATCH" "$log"; then
+        echo "[$target $preset] FAILED - generated chunks don't have the biomes the settings ask for"
+        exit 1
+    fi
 else
     echo "[$target $preset] FAILED - see $log"
     grep -E "ERROR|Exception|Mixin.*(fail|error)" "$log" | head -20

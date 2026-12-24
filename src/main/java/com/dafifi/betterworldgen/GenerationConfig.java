@@ -19,8 +19,13 @@ public final class GenerationConfig {
     public static final int ALGORITHM_WIRED = 2;
     /** Planned layouts without straight seams, and with land at the world origin. */
     public static final int ALGORITHM_SEAMLESS = 3;
+    /**
+     * Generated chunks get the biomes the settings ask for. Before Minecraft 26.3, chunks of older worlds have the biomes
+     * the seed would have without the mod, and keep them; from 26.3 on this version is the same as the previous one.
+     */
+    public static final int ALGORITHM_CHUNK_BIOMES = 4;
     /** The algorithm new worlds are created with. */
-    public static final int ALGORITHM_CURRENT = ALGORITHM_SEAMLESS;
+    public static final int ALGORITHM_CURRENT = ALGORITHM_CHUNK_BIOMES;
 
     public static final GenerationConfig VANILLA = new GenerationConfig(vanillaValues(), ALGORITHM_CURRENT);
 

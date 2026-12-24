@@ -15,12 +15,19 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+//#if MC >= 1.20.5
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+//#else
+//$$ import net.minecraft.world.level.chunk.ChunkStatus;
+//#endif
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -40,6 +47,12 @@ public final class SelfTest {
     private static final int GRID = 48;
     private static final int SPACING = 96;
     private static final int SCENARIO_THREADS = 4;
+    /** How many quarts a stored biome may lie from its place. Minecraft 26.4 stores each block's biome, with uneven borders. */
+    //#if MC >= 26.4
+    //$$ private static final int BIOME_BORDER = 1;
+    //#else
+    private static final int BIOME_BORDER = 0;
+    //#endif
 
     private SelfTest() {}
 
@@ -77,6 +90,7 @@ public final class SelfTest {
                 for (int cz = 40; cz < 42; cz++) level.getChunk(cx, cz);
             }
             log("chunk_ms", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e6 / 4));
+            checkChunkBiomes(level, generator, config);
 
             runScenarios(server, level, generator);
             log("result", "ok");
@@ -191,6 +205,59 @@ public final class SelfTest {
         }
         log("preview_match", String.format(Locale.ROOT, "%s columns=%d height_mismatches=%d biome_mismatches=%d%s",
             heightMismatches == 0 && biomeMismatches == 0 ? "ok" : "MISMATCH", n * n, heightMismatches, biomeMismatches, example));
+    }
+
+    /**
+     * Generated chunks must store the biomes the settings ask for, which the preview, the world spawn search and
+     * {@code /locate} read from the world's climate sampler. Chunks are filled through a sampler of their own, so this
+     * reads the biomes back from chunks generated across the measured area.
+     */
+    private static void checkChunkBiomes(ServerLevel level, ChunkGenerator generator, GenerationConfig config) {
+        Climate.Sampler climate = Compat.climateSampler(level.getChunkSource().randomState());
+        int bottom = QuartPos.fromBlock(generator.getMinY());
+        int top = bottom + QuartPos.fromBlock(generator.getGenDepth());
+        int step = SectionPos.blockToSectionCoord(spacing(config) * GRID / 3);
+        int samples = 0;
+        int mismatches = 0;
+        String example = "";
+        for (int i = 0; i < 9; i++) {
+            int chunkX = (i / 3 - 1) * step;
+            int chunkZ = (i % 3 - 1) * step;
+            ChunkAccess chunk = level.getChunk(chunkX, chunkZ, ChunkStatus.BIOMES);
+            for (int y = bottom; y < top; y++) {
+                for (int column = 0; column < 16; column++) {
+                    int x = QuartPos.fromSection(chunkX) + column / 4;
+                    int z = QuartPos.fromSection(chunkZ) + column % 4;
+                    String stored = Compat.biomeName(Compat.storedBiome(chunk, x, y, z));
+                    String expected = Compat.biomeName(Compat.biomeAt(generator.getBiomeSource(), x, y, z, climate));
+                    samples++;
+                    if (stored.equals(expected) || isBesideBiome(generator, climate, x, y, z, stored)) continue;
+                    mismatches++;
+                    if (example.isEmpty()) {
+                        example = String.format(Locale.ROOT, " first=%d,%d,%d stored=%s expected=%s", QuartPos.toBlock(x),
+                            QuartPos.toBlock(y), QuartPos.toBlock(z), stored, expected);
+                    }
+                }
+            }
+        }
+        // Worlds of older mod versions keep the biomes their chunks already have, which don't follow the settings.
+        boolean older = config.algorithm() < GenerationConfig.ALGORITHM_CHUNK_BIOMES;
+        log("chunk_biomes", String.format(Locale.ROOT, "%s samples=%d mismatches=%d%s", mismatches == 0 ? "ok"
+            : older ? "kept_from_older_version" : "MISMATCH", samples, mismatches, example));
+    }
+
+    /** Whether {@code biome} belongs within {@link #BIOME_BORDER} quarts of a quart position. */
+    private static boolean isBesideBiome(ChunkGenerator generator, Climate.Sampler climate, int x, int y, int z, String biome) {
+        for (int dx = -BIOME_BORDER; dx <= BIOME_BORDER; dx++) {
+            for (int dy = -BIOME_BORDER; dy <= BIOME_BORDER; dy++) {
+                for (int dz = -BIOME_BORDER; dz <= BIOME_BORDER; dz++) {
+                    if (biome.equals(Compat.biomeName(Compat.biomeAt(generator.getBiomeSource(), x + dx, y + dy, z + dz, climate)))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     //#if MC >= 26.3

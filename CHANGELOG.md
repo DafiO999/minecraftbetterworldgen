@@ -1,3 +1,12 @@
+# 1.5.4
+
+## Fixes
+- Biomes in new worlds follow the layout and climate settings again on Minecraft 1.20.1 to 26.2. Before, there could be ocean biomes on land and forests on the seabed, and the climate settings didn't change the biomes.
+- The world preview shows biomes from Biomes O' Plenty, Regions Unexplored and other mods that use TerraBlender or Lithostitched. Before, it showed vanilla biomes in their place.
+- The world preview gives modded biomes it doesn't know a color that fits their temperature, so snowy ones are no longer green.
+
+Because of the first fix, the same seed and settings can give a different new world than in 1.5.3 on Minecraft 1.20.1 to 26.2. Existing worlds keep their biomes, so new chunks still line up with explored land.
+
 # 1.5.3
 
 ## Fixes for new worlds

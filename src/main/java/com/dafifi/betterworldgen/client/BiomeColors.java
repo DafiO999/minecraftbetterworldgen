@@ -1,6 +1,6 @@
 package com.dafifi.betterworldgen.client;
 
-/** Map colours for biomes, chosen by name so modded biomes with familiar names still get a sensible colour. */
+/** Map colours for biomes, chosen by name so modded biomes with familiar names still get a sensible colour, else by temperature. */
 final class BiomeColors {
     /** Colours by biome name and whether the column is under water; the name matching below runs once per biome. */
     private static final java.util.concurrent.ConcurrentHashMap<String, Integer> DRY = new java.util.concurrent.ConcurrentHashMap<>();
@@ -8,11 +8,11 @@ final class BiomeColors {
 
     private BiomeColors() {}
 
-    static int of(String name, boolean underwater) {
-        return (underwater ? UNDERWATER : DRY).computeIfAbsent(name, key -> match(key, underwater));
+    static int of(String name, float temperature, boolean underwater) {
+        return (underwater ? UNDERWATER : DRY).computeIfAbsent(name, key -> match(key, temperature, underwater));
     }
 
-    private static int match(String name, boolean underwater) {
+    private static int match(String name, float temperature, boolean underwater) {
         String n = name.substring(name.indexOf(':') + 1);
         if (n.contains("ocean")) {
             if (n.contains("frozen")) return 0x6F8FCF;
@@ -43,6 +43,9 @@ final class BiomeColors {
         if (n.contains("forest")) return 0x3F8A3A;
         if (n.contains("meadow")) return 0x86B85C;
         if (n.contains("plains")) return 0x7DB356;
+        // An unfamiliar name: snowy, dry or green by the temperatures Minecraft uses for its own biomes.
+        if (temperature < 0.15F) return 0xD7E3E3;
+        if (temperature >= 1.5F) return 0xBFAF62;
         return 0x6E9E52;
     }
 }

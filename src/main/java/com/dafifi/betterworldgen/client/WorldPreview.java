@@ -156,9 +156,17 @@ final class WorldPreview {
         this.start(request, this.generation.get());
     }
 
+    /**
+     * Stops the preview. Waits for a sampler that is being created: creating one gives other mods' shared biome data the
+     * preview's seed, which must not happen any more once the player can start a world.
+     */
     void cancel() {
         this.generation.incrementAndGet();
         this.pending = null;
+        synchronized (this) {
+            this.sampler = null;
+            this.samplerKey = null;
+        }
     }
 
     private void start(Request request, int id) {
@@ -176,12 +184,13 @@ final class WorldPreview {
             if (this.generation.get() != id) return;
             PreviewSampler sampler;
             try {
-                sampler = this.sampler(key, request);
+                sampler = this.sampler(key, request, id);
             } catch (RuntimeException exception) {
                 BetterWorldGeneration.LOGGER.warn("Could not create the world preview", exception);
                 this.unavailable = true;
                 return;
             }
+            if (sampler == null) return;
             Runnable worker = () -> {
                 try {
                     int task;
@@ -210,8 +219,9 @@ final class WorldPreview {
         });
     }
 
-    /** The sampler for a request: the previous one if only the zoom changed, otherwise a new one. */
-    private synchronized PreviewSampler sampler(SamplerKey key, Request request) {
+    /** The sampler for a request: the previous one if only the zoom changed, otherwise a new one. Null once outdated. */
+    private synchronized PreviewSampler sampler(SamplerKey key, Request request, int id) {
+        if (this.generation.get() != id) return null;
         if (this.sampler != null && key.matches(this.samplerKey)) return this.sampler;
         // The same sampler the self-test compares against a real generated world.
         PreviewSampler created = PreviewSampler.create(key.generator(), request.context().worldgenLoadContext(), request.config(), request.seed());
@@ -227,7 +237,7 @@ final class WorldPreview {
         int cx = left + COARSE / 2;
         int cz = top + COARSE / 2;
         PreviewSampler.Column sample = this.sample(sampler, cx, cz, job.blocksPerPixel);
-        int color = BiomeColors.of(sample.biome(), sample.height() < sampler.seaLevel());
+        int color = BiomeColors.of(sample.biome(), sample.temperature(), sample.height() < sampler.seaLevel());
         synchronized (job) {
             for (int z = top; z < top + COARSE; z++) {
                 for (int x = left; x < left + COARSE; x++) {
@@ -258,7 +268,7 @@ final class WorldPreview {
                 if (known) continue;
                 PreviewSampler.Column sample = this.sample(sampler, left + x, top + z, job.blocksPerPixel);
                 heights[z * COARSE + x] = sample.height();
-                colors[z * COARSE + x] = BiomeColors.of(sample.biome(), sample.height() < sampler.seaLevel());
+                colors[z * COARSE + x] = BiomeColors.of(sample.biome(), sample.temperature(), sample.height() < sampler.seaLevel());
                 sampled[z * COARSE + x] = true;
             }
         }

@@ -125,7 +125,7 @@ Better World Generation works in single player and on dedicated servers. It chan
 | Mod | What Better World Generation changes |
 |---|---|
 | Terralith | Layout, terrain and climate. Terralith's biomes, its craters and calderas included, fill your layout. |
-| Biomes O' Plenty and other TerraBlender biome mods | Everything; their biomes follow your layout and climate. |
+| Biomes O' Plenty and other TerraBlender biome mods, Regions Unexplored | Everything; their biomes follow your layout and climate. |
 | Tectonic | Layout, mountain ranges, land and river settings, roughness and climate. Tectonic keeps its own ocean depth, mountain height and peaks. |
 
 With Tectonic installed, an **Other Mods** tab lets you choose for each world how the two combine:

@@ -5,10 +5,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -113,6 +115,15 @@ public final class Compat {
         //$$ return chunk.getBiome(QuartPos.toBlock(quartX), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ));
         //#else
         return chunk.getNoiseBiome(quartX, quartY, quartZ);
+        //#endif
+    }
+
+    /** Adds an entry to a registry under construction. */
+    public static <T> void register(WritableRegistry<T> registry, ResourceKey<T> key, T value) {
+        //#if MC >= 1.20.5
+        registry.register(key, value, net.minecraft.core.RegistrationInfo.BUILT_IN);
+        //#else
+        //$$ registry.register(key, value, com.mojang.serialization.Lifecycle.stable());
         //#endif
     }
 

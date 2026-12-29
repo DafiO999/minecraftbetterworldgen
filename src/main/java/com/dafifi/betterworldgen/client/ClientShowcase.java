@@ -209,7 +209,7 @@ public final class ClientShowcase {
                     PreviewSampler.Column column = sampler.column(centerX + (x - size / 2) * step, centerZ + (z - size / 2) * step);
                     heights[z * size + x] = column.height();
                     biomes[z * size + x] = column.biome();
-                    colors[z * size + x] = BiomeColors.of(column.biome(), column.height() < sampler.seaLevel());
+                    colors[z * size + x] = BiomeColors.of(column.biome(), column.temperature(), column.height() < sampler.seaLevel());
                 }
             });
         }

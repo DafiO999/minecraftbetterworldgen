@@ -105,8 +105,11 @@ public final class SelfTest {
         Path file = ServerSettings.file().resolveSibling("selftest.json");
         if (!Files.isRegularFile(file) || !(generator instanceof NoiseBasedChunkGenerator noise)) return;
         JsonArray scenarios = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonArray();
-        // A few at a time: each scenario has its own sampler, and samplers work on any thread.
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(SCENARIO_THREADS);
+        // A few at a time: each scenario has its own sampler, and samplers work on any thread. Scenarios with seeds of
+        // their own run one by one, because biome mods keep one seed for all samplers (see LateBiomes).
+        boolean ownSeeds = false;
+        for (JsonElement element : scenarios) ownSeeds |= element.getAsJsonObject().has("seed");
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(ownSeeds ? 1 : SCENARIO_THREADS);
         try {
             java.util.List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
             for (JsonElement element : scenarios) {
@@ -144,7 +147,7 @@ public final class SelfTest {
             int height = generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
             Holder<Biome> biome = Compat.biomeAt(generator.getBiomeSource(), QuartPos.fromBlock(x),
                 QuartPos.fromBlock(Math.max(height, generator.getSeaLevel())), QuartPos.fromBlock(z), climate);
-            return new PreviewSampler.Column(height, Compat.biomeName(biome));
+            return new PreviewSampler.Column(height, Compat.biomeName(biome), biome.value().getBaseTemperature());
         };
     }
 

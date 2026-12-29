@@ -8,6 +8,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,15 +24,19 @@ import net.minecraft.world.level.levelgen.RandomState;
  * <p>Everything that reads the mod's settings runs with them installed on the calling thread: creating the noise
  * router, creating the climate sampler, and every column lookup (on 26.3 density functions are compiled lazily during
  * lookups). So any thread can call {@link #column}.
+ *
+ * <p>Create samplers one at a time, and never while a world with another seed starts or runs: see {@link LateBiomes}.
  */
 public final class PreviewSampler {
     private final NoiseBasedChunkGenerator generator;
+    private final BiomeSource biomeSource;
     private final LevelHeightAccessor heightAccessor;
     private final WorldgenRuntime.State state;
     private final RandomState randomState;
     private final Climate.Sampler climate;
 
-    public record Column(int height, String biome) {}
+    /** {@code temperature} is the biome's own, for map colours of biomes with unfamiliar names. */
+    public record Column(int height, String biome, float temperature) {}
 
     private PreviewSampler(NoiseBasedChunkGenerator generator, RegistryAccess registries, GenerationConfig config, long seed) {
         this.generator = generator;
@@ -43,6 +48,7 @@ public final class PreviewSampler {
         try {
             this.randomState = Compat.createRandomState(settings, registries, seed);
             this.climate = Compat.climateSampler(this.randomState);
+            this.biomeSource = LateBiomes.withLateBiomes(generator, registries, seed);
         } finally {
             WorldgenRuntime.setThreadOverride(previous);
         }
@@ -64,9 +70,9 @@ public final class PreviewSampler {
         try {
             int height = this.generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, this.heightAccessor, this.randomState);
             int surface = Math.max(height, this.generator.getSeaLevel());
-            Holder<Biome> biome = Compat.biomeAt(this.generator.getBiomeSource(), QuartPos.fromBlock(x), QuartPos.fromBlock(surface),
+            Holder<Biome> biome = Compat.biomeAt(this.biomeSource, QuartPos.fromBlock(x), QuartPos.fromBlock(surface),
                 QuartPos.fromBlock(z), this.climate);
-            return new Column(height, Compat.biomeName(biome));
+            return new Column(height, Compat.biomeName(biome), biome.value().getBaseTemperature());
         } finally {
             WorldgenRuntime.setThreadOverride(previous);
         }

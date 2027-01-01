@@ -1,3 +1,25 @@
+# 1.5.5
+
+## Ready-made worlds
+- **Create New World** now opens the World Generation screen first, with 28 ready-made worlds to pick from. Each card shows a small map of what it makes of your seed. You can turn this off on the screen, and it stays away once you set a default preset.
+- 13 new presets: Twin Continents, Endless Continents, Survival Island, Fjordlands, Lake Country, Great Divide, Tablelands, Rolling Hills, Wetlands, Tropical Coast, Savanna World, Grand Biomes and Biome Patchwork. The 15 older ones give the same worlds as before.
+- Trying a preset no longer loses your own settings: **My Own Mix** brings them back.
+
+## World Generation screen
+- New look, with pages at the side, a live map that is always visible, and a search for presets and settings.
+- Every setting has a card with a short explanation and a picture that changes with its value.
+- Your saved presets and share codes are on a page of their own, **My Presets**.
+- New icons, and smoother coasts on the maps.
+
+## Fixes
+- New Endless, Region and Island Map worlds start on land on Minecraft 26.3 and 26.4. Before, you could start in the middle of the ocean.
+- **Paste Code** no longer deletes a saved preset when you have five or more.
+- A damaged presets file is kept as a copy instead of being wiped.
+- **Randomize** keeps your other choices.
+- The zoom buttons work again after World Size changes the scale of the map.
+
+Existing worlds keep their terrain, biomes and spawn.
+
 # 1.5.4
 
 ## Fixes

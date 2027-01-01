@@ -2,6 +2,7 @@ package com.dafifi.betterworldgen.client;
 
 import com.dafifi.betterworldgen.BetterWorldGeneration;
 import com.dafifi.betterworldgen.GenerationConfig;
+import com.dafifi.betterworldgen.WorldgenSetting;
 import com.dafifi.betterworldgen.worldgen.PreviewSampler;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,8 +20,16 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
  * screen gets the map as far as it is known, with the previous map dimmed where nothing new has arrived yet.
  */
 final class WorldPreview {
+    /** Places that are looked at along each side. */
     static final int SIZE = 72;
+    /** Pixels along each side of the finished map. */
+    static final int PIXELS = SIZE * MapPainter.SCALE;
     static final int[] SCALES = {16, 32, 64, 128, 256, 512, 1024};
+
+    /** Held while a sampler is created: samplers of any preview must be created one at a time (see PreviewSampler). */
+    static final Object SAMPLER_LOCK = new Object();
+    /** Blocks across that are shown of a world without a planned layout. */
+    private static final int NATURAL_SPAN = 64 * SIZE;
 
     private static final AtomicInteger THREAD_IDS = new AtomicInteger();
     private static final int THREADS = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 2));
@@ -103,6 +112,15 @@ final class WorldPreview {
     boolean canZoomOut() { return this.scaleIndex < SCALES.length - 1; }
     void zoom(int direction) { this.scaleIndex = Math.max(0, Math.min(SCALES.length - 1, this.scaleIndex + direction)); }
 
+    /** Blocks across that show a world well: all of a planned area, a few endless continents, or a part of natural land. */
+    static double span(GenerationConfig config) {
+        if (!config.isDesigned()) return NATURAL_SPAN;
+        if (config.worldShape() == WorldgenSetting.SHAPE_ENDLESS) {
+            return 2.5 * (2.0 * config.get(WorldgenSetting.CONTINENT_RADIUS) + config.get(WorldgenSetting.OCEAN_GAP));
+        }
+        return config.get(WorldgenSetting.WORLD_SIZE) * 1.15;
+    }
+
     /** Picks the closest zoom level that shows at least {@code blocks} across. */
     void fit(double blocks) {
         this.scaleIndex = SCALES.length - 1;
@@ -163,7 +181,7 @@ final class WorldPreview {
     void cancel() {
         this.generation.incrementAndGet();
         this.pending = null;
-        synchronized (this) {
+        synchronized (SAMPLER_LOCK) {
             this.sampler = null;
             this.samplerKey = null;
         }
@@ -220,14 +238,16 @@ final class WorldPreview {
     }
 
     /** The sampler for a request: the previous one if only the zoom changed, otherwise a new one. Null once outdated. */
-    private synchronized PreviewSampler sampler(SamplerKey key, Request request, int id) {
-        if (this.generation.get() != id) return null;
-        if (this.sampler != null && key.matches(this.samplerKey)) return this.sampler;
-        // The same sampler the self-test compares against a real generated world.
-        PreviewSampler created = PreviewSampler.create(key.generator(), request.context().worldgenLoadContext(), request.config(), request.seed());
-        this.samplerKey = key;
-        this.sampler = created;
-        return created;
+    private PreviewSampler sampler(SamplerKey key, Request request, int id) {
+        synchronized (SAMPLER_LOCK) {
+            if (this.generation.get() != id) return null;
+            if (this.sampler != null && key.matches(this.samplerKey)) return this.sampler;
+            // The same sampler the self-test compares against a real generated world.
+            PreviewSampler created = PreviewSampler.create(key.generator(), request.context().worldgenLoadContext(), request.config(), request.seed());
+            this.samplerKey = key;
+            this.sampler = created;
+            return created;
+        }
     }
 
     /** Samples the block's center column and spreads it over the block; that one pixel is then known exactly. */
@@ -289,40 +309,29 @@ final class WorldPreview {
 
     /**
      * The map as far as the job knows it: shaded heights where known (rough blocks a little darker), the dimmed previous
-     * map elsewhere. Height brightness and hill shading with light from the north-west, as before.
+     * map elsewhere.
      */
     private static int[] compose(Job job) {
-        int[] result = new int[SIZE * SIZE];
+        int[] heights;
+        int[] colors;
+        byte[] state;
         synchronized (job) {
-            for (int z = 0; z < SIZE; z++) {
-                for (int x = 0; x < SIZE; x++) {
-                    int index = z * SIZE + x;
-                    byte state = job.state[index];
-                    if (state == UNKNOWN) {
-                        result[index] = job.previous != null ? job.previous[index] : BACKGROUND;
-                        continue;
-                    }
-                    int height = job.heights[index];
-                    double brightness;
-                    if (height < 63) {
-                        brightness = 0.55 + 0.45 * Math.max(0.0, Math.min(1.0, (height + 10.0) / 73.0));
-                    } else {
-                        int westIndex = x > 0 && job.state[index - 1] != UNKNOWN ? index - 1 : index;
-                        int northIndex = z > 0 && job.state[index - SIZE] != UNKNOWN ? index - SIZE : index;
-                        double slope = ((height - job.heights[westIndex]) + (height - job.heights[northIndex])) * 0.035;
-                        brightness = 0.85 + Math.min(0.25, (height - 63) / 400.0) + Math.max(-0.3, Math.min(0.3, slope));
-                    }
-                    if (state == ROUGH) brightness *= ROUGH_DIM;
-                    result[index] = scale(job.biomeColors[index], brightness);
-                }
-            }
+            heights = job.heights.clone();
+            colors = job.biomeColors.clone();
+            state = job.state.clone();
+        }
+        double[] brightness = new double[SIZE * SIZE];
+        for (int i = 0; i < brightness.length; i++) brightness[i] = state[i] == UNKNOWN ? 0 : state[i] == ROUGH ? ROUGH_DIM : 1;
+        int[] result = MapPainter.paint(colors, heights, brightness, SIZE, MapPainter.SCALE, job.blocksPerPixel);
+        for (int i = 0; i < result.length; i++) {
+            if (result[i] == 0) result[i] = job.previous != null ? job.previous[i] : BACKGROUND;
         }
         return result;
     }
 
     private static int[] dim(int[] colors) {
         int[] result = new int[colors.length];
-        for (int i = 0; i < colors.length; i++) result[i] = scale(colors[i], PREVIOUS_DIM);
+        for (int i = 0; i < colors.length; i++) result[i] = 0xFF000000 | Diorama.scale(colors[i], PREVIOUS_DIM);
         return result;
     }
 
@@ -338,12 +347,5 @@ final class WorldPreview {
         int[] order = new int[BLOCKS];
         for (int i = 0; i < BLOCKS; i++) order[i] = blocks[i];
         return order;
-    }
-
-    private static int scale(int color, double brightness) {
-        int r = (int) Math.min(255, ((color >> 16) & 0xFF) * brightness);
-        int g = (int) Math.min(255, ((color >> 8) & 0xFF) * brightness);
-        int b = (int) Math.min(255, (color & 0xFF) * brightness);
-        return 0xFF000000 | r << 16 | g << 8 | b;
     }
 }

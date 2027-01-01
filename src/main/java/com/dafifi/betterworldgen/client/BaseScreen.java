@@ -1,15 +1,15 @@
 package com.dafifi.betterworldgen.client;
 
+import java.lang.management.ManagementFactory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 //#if MC >= 26.1
 //$$ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //#else
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import net.minecraft.client.gui.GuiGraphics;
 //#endif
 
@@ -34,8 +34,13 @@ abstract class BaseScreen extends Screen {
         return average;
     }
 
+    /** This thread's own time, so other programs keeping the computer busy do not count. */
+    private static long cpuNanos() {
+        return ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+    }
+
     private void countFrame(long start) {
-        this.renderNanos += System.nanoTime() - start;
+        this.renderNanos += cpuNanos() - start;
         this.renderFrames++;
     }
 
@@ -50,49 +55,50 @@ abstract class BaseScreen extends Screen {
     //$$ @Override
     //$$ public void extractBackground(GuiGraphicsExtractor graphics) {
         //$$ super.extractBackground(graphics);
-        //$$ this.renderBackdrop(new Canvas(graphics, this.font));
+        //$$ this.renderBackdrop(new Canvas(graphics, this.font, graphics.mouseX(), graphics.mouseY(), 0.0F));
     //$$ }
     //#elif MC >= 26.1
     //$$ @Override
     //$$ public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         //$$ super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        //$$ this.renderBackdrop(new Canvas(graphics, this.font));
+        //$$ this.renderBackdrop(new Canvas(graphics, this.font, mouseX, mouseY, partialTick));
     //$$ }
     //#elif MC >= 1.20.2
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        this.renderBackdrop(new Canvas(graphics, this.font));
+        this.renderBackdrop(new Canvas(graphics, this.font, mouseX, mouseY, partialTick));
     }
     //#endif
 
     //#if MC >= 26.4
     //$$ @Override
     //$$ public void extractRenderState(GuiGraphicsExtractor graphics) {
-        //$$ long start = System.nanoTime();
+        //$$ long start = cpuNanos();
         //$$ super.extractRenderState(graphics);
-        //$$ this.renderContents(new Canvas(graphics, this.font));
+        //$$ this.renderContents(new Canvas(graphics, this.font, graphics.mouseX(), graphics.mouseY(), 0.0F));
         //$$ this.countFrame(start);
     //$$ }
     //#elif MC >= 26.1
     //$$ @Override
     //$$ public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        //$$ long start = System.nanoTime();
+        //$$ long start = cpuNanos();
         //$$ super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        //$$ this.renderContents(new Canvas(graphics, this.font));
+        //$$ this.renderContents(new Canvas(graphics, this.font, mouseX, mouseY, partialTick));
         //$$ this.countFrame(start);
     //$$ }
     //#else
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        long start = System.nanoTime();
+        long start = cpuNanos();
         //#if MC < 1.20.2
         //$$ // Before 1.20.2 screens draw their own background before the widgets.
         //$$ this.renderBackground(graphics);
-        //$$ this.renderBackdrop(new Canvas(graphics, this.font));
+        //$$ this.renderBackdrop(new Canvas(graphics, this.font, mouseX, mouseY, partialTick));
         //#endif
         super.render(graphics, mouseX, mouseY, partialTick);
-        this.renderContents(new Canvas(graphics, this.font));
+        // Otherwise every box and every line of text is sent to the GPU on its own.
+        graphics.drawManaged(() -> this.renderContents(new Canvas(graphics, this.font, mouseX, mouseY, partialTick)));
         this.countFrame(start);
     }
     //#endif
@@ -115,63 +121,77 @@ abstract class BaseScreen extends Screen {
 
     /** The drawing operations the mod's screens use. */
     static final class Canvas {
-        //#if MC < 26.1
-        /** {@code drawManaged}, only in 1.21 – 1.21.1, where every fill is otherwise drawn (flushed) on its own. */
-        private static final Method DRAW_MANAGED = findDrawManaged();
-        //#endif
         //#if MC >= 26.1
         //$$ private final GuiGraphicsExtractor graphics;
         //#else
         private final GuiGraphics graphics;
         //#endif
         private final Font font;
+        private final int mouseX;
+        private final int mouseY;
+        private final float partialTick;
 
         //#if MC >= 26.1
-        //$$ Canvas(GuiGraphicsExtractor graphics, Font font) {
+        //$$ Canvas(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, float partialTick) {
         //#else
-        Canvas(GuiGraphics graphics, Font font) {
+        Canvas(GuiGraphics graphics, Font font, int mouseX, int mouseY, float partialTick) {
         //#endif
             this.graphics = graphics;
             this.font = font;
+            this.mouseX = mouseX;
+            this.mouseY = mouseY;
+            this.partialTick = partialTick;
         }
 
         void fill(int x0, int y0, int x1, int y1, int argb) {
             this.graphics.fill(x0, y0, x1, y1, argb);
         }
 
-        /** Draws a texture region; false when this version cannot, and the caller should draw with fills. */
-        boolean texture(GuiTexture texture, int x0, int y0, int x1, int y1, int u0, int v0, int u1, int v1) {
-            return texture.draw(this.graphics, x0, y0, x1, y1, u0, v0, u1, v1);
+        /** A one pixel wide frame just inside the given box. */
+        void outline(int x0, int y0, int x1, int y1, int argb) {
+            this.fill(x0, y0, x1, y0 + 1, argb);
+            this.fill(x0, y1 - 1, x1, y1, argb);
+            this.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb);
+            this.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb);
         }
 
-        /** Runs many fills as one batch; on 1.21 – 1.21.1 that is one draw call instead of one per fill. */
-        void batch(Runnable fills) {
+        void texture(GuiTexture texture, int x0, int y0, int x1, int y1, int u0, int v0, int u1, int v1) {
+            this.sendCollected();
+            texture.draw(this.graphics, x0, y0, x1, y1, u0, v0, u1, v1);
+        }
+
+        /** Before 26.1 images are drawn at once, so the boxes and text collected so far have to come first. */
+        private void sendCollected() {
             //#if MC < 26.1
-            if (DRAW_MANAGED != null) {
-                try {
-                    DRAW_MANAGED.invoke(this.graphics, fills);
-                    return;
-                } catch (IllegalAccessException exception) {
-                    // Fall through to drawing unbatched.
-                } catch (InvocationTargetException exception) {
-                    if (exception.getCause() instanceof RuntimeException runtime) throw runtime;
-                    if (exception.getCause() instanceof Error error) throw error;
-                    throw new IllegalStateException(exception.getCause());
-                }
-            }
+            this.graphics.flush();
             //#endif
-            fills.run();
         }
 
-        //#if MC < 26.1
-        private static Method findDrawManaged() {
+        /** Runs {@code drawing} with everything outside the box cut off. */
+        void clip(int x0, int y0, int x1, int y1, Runnable drawing) {
+            this.graphics.enableScissor(x0, y0, x1, y1);
             try {
-                return GuiGraphics.class.getMethod("drawManaged", Runnable.class);
-            } catch (NoSuchMethodException laterRelease) {
-                return null;
+                drawing.run();
+            } finally {
+                this.graphics.disableScissor();
             }
         }
-        //#endif
+
+        /** Draws a widget the screen does not draw by itself. Without {@code hoverable} it ignores the mouse. */
+        void widget(AbstractWidget widget, boolean hoverable) {
+            this.sendCollected();
+            //#if MC >= 26.4
+            //$$ widget.extractRenderState(this.graphics);
+            //#elif MC >= 26.1
+            //$$ widget.extractRenderState(this.graphics, hoverable ? this.mouseX : -1, hoverable ? this.mouseY : -1, this.partialTick);
+            //#else
+            widget.render(this.graphics, hoverable ? this.mouseX : -1, hoverable ? this.mouseY : -1, this.partialTick);
+            //#endif
+        }
+
+        boolean mouseIn(int x0, int y0, int x1, int y1) {
+            return this.mouseX >= x0 && this.mouseX < x1 && this.mouseY >= y0 && this.mouseY < y1;
+        }
 
         void centeredText(Component text, int centerX, int y, int argb) {
             //#if MC >= 26.1
@@ -193,34 +213,23 @@ abstract class BaseScreen extends Screen {
             this.centeredText(text, x + this.font.width(text) / 2, y, argb);
         }
 
-        /** Left-aligned text, drawn through the centered call whose signature is the same in every 1.21 release. */
+        /** Left-aligned text, drawn through the centered call like the other text. */
         void text(FormattedCharSequence text, int x, int y, int argb) {
             this.centeredText(text, x + this.font.width(text) / 2, y, argb);
         }
 
-        /** Draws a {@link WorldgenIcons} pixel buffer with its top-left corner at x, y; each icon pixel is
-         * {@code scale}×{@code scale} GUI pixels. Runs of equal pixels in a row become one fill. */
-        void icon(int[] pixels, int x, int y, int scale, boolean dimmed) {
-            int[] shown = dimmed ? WorldgenIcons.dimmed(pixels) : pixels;
-            if (IconAtlas.INSTANCE.draw(this, shown, x, y, WorldgenIcons.SIZE * scale)) return;
-            this.batch(() -> this.iconFills(shown, x, y, scale));
+        /** Draws a button icon with its top left corner at x, y. */
+        void icon(int[] pixels, int x, int y, boolean dimmed) {
+            TileAtlas.ICONS.draw(this, dimmed ? WorldgenIcons.dimmed(pixels) : pixels, x, y, WorldgenIcons.SIZE, WorldgenIcons.SIZE);
         }
 
-        private void iconFills(int[] pixels, int x, int y, int scale) {
-            int size = WorldgenIcons.SIZE;
-            for (int row = 0; row < size; row++) {
-                int column = 0;
-                while (column < size) {
-                    int color = pixels[row * size + column];
-                    int end = column + 1;
-                    while (end < size && pixels[row * size + end] == color) end++;
-                    if ((color >>> 24) != 0) {
-                        this.fill(x + column * scale, y + row * scale, x + end * scale, y + (row + 1) * scale, color);
-                    }
-                    column = end;
-                }
-            }
+        void pageIcon(int[] pixels, int x, int y) {
+            TileAtlas.PAGES.draw(this, pixels, x, y, WorldgenIcons.PAGE_SIZE, WorldgenIcons.PAGE_SIZE);
         }
 
+        /** Draws the picture of a setting. */
+        void picture(int[] pixels, int x, int y, boolean faded) {
+            TileAtlas.PICTURES.draw(this, faded ? SettingPictures.faded(pixels) : pixels, x, y, SettingPictures.WIDTH / 2, SettingPictures.HEIGHT / 2);
+        }
     }
 }

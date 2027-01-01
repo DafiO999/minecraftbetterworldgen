@@ -4,10 +4,9 @@ import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenSetting;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 final class WorldgenSlider extends AbstractSliderButton {
     private final WorldgenSetting setting;
@@ -20,7 +19,6 @@ final class WorldgenSlider extends AbstractSliderButton {
         this.setting = setting;
         this.configSupplier = configSupplier;
         this.configConsumer = configConsumer;
-        this.setTooltip(Tooltip.create(Component.translatable(setting.translationKey() + ".tooltip")));
         this.updateMessage();
     }
 
@@ -34,13 +32,18 @@ final class WorldgenSlider extends AbstractSliderButton {
     protected void updateMessage() {
         if (this.setting == null) return;
         double current = this.setting.denormalize(this.value);
-        Component value = this.setting.isVanilla(current) && !this.setting.isDesigner()
+        this.setMessage(this.setting.isVanilla(current) && !this.setting.isDesigner()
             ? Component.translatable("betterworldgen.value.vanilla")
-            : Component.literal(this.setting.formatDisplay(current));
-        Component name = Component.translatable(this.setting.translationKey());
-        Component full = name.copy().append(": ").append(value);
-        // Narrow sliders show only the name; the value box next to them shows the number.
-        this.setMessage(Minecraft.getInstance().font.width(full) > this.getWidth() - 8 ? name : full);
+            : this.setting.format() == WorldgenSetting.Format.BLOCKS
+                ? Component.translatable("betterworldgen.value.blocks", Math.round(current))
+                : Component.literal(this.setting.formatDisplay(current)));
+    }
+
+    /** The card around the slider names the setting; the narrator needs to hear it here. */
+    @Override
+    protected MutableComponent createNarrationMessage() {
+        return Component.translatable("gui.narrate.slider",
+            Component.translatable(this.setting.translationKey()).append(": ").append(this.getMessage()));
     }
 
     @Override

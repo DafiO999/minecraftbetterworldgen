@@ -25,6 +25,7 @@ final class PresetRepository {
     private static final int FORMAT_VERSION = 1;
     private static final String FORMAT_VERSION_KEY = "formatVersion";
     private static final String DEFAULT_PRESET_KEY = "defaultPreset";
+    private static final String ASK_KEY = "showWhenCreating";
     private static final String PRESETS_KEY = "presets";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -51,7 +52,7 @@ final class PresetRepository {
     private static PresetData read() {
         Map<String, GenerationConfig> presets = new LinkedHashMap<>();
         Path file = file();
-        if (!Files.isRegularFile(file)) return new PresetData(presets, null);
+        if (!Files.isRegularFile(file)) return new PresetData(presets, null, true);
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
             boolean structured = root.has(FORMAT_VERSION_KEY) && root.has(PRESETS_KEY) && root.get(PRESETS_KEY).isJsonObject();
@@ -69,11 +70,24 @@ final class PresetRepository {
                 String candidate = root.get(DEFAULT_PRESET_KEY).getAsString();
                 if (presets.containsKey(candidate)) defaultPresetName = candidate;
             }
-            return new PresetData(presets, defaultPresetName);
-        } catch (Exception exception) {
-            BetterWorldGeneration.LOGGER.warn("Could not load world generation presets", exception);
+            boolean ask = !structured || !root.has(ASK_KEY) || !root.get(ASK_KEY).isJsonPrimitive() || root.get(ASK_KEY).getAsBoolean();
+            return new PresetData(presets, defaultPresetName, ask);
+        } catch (IOException exception) {
+            BetterWorldGeneration.LOGGER.warn("Could not read the world generation presets", exception);
+        } catch (RuntimeException exception) {
+            BetterWorldGeneration.LOGGER.warn("The world generation presets file is damaged", exception);
+            keepDamaged(file);
         }
-        return new PresetData(presets, null);
+        return new PresetData(presets, null, true);
+    }
+
+    /** Puts a file that could not be read aside, so the next save does not wipe presets that could still be repaired. */
+    private static void keepDamaged(Path file) {
+        try {
+            Files.move(file, file.resolveSibling("presets-damaged-" + System.currentTimeMillis() + ".json"));
+        } catch (IOException exception) {
+            BetterWorldGeneration.LOGGER.warn("Could not keep a copy of the damaged preset file", exception);
+        }
     }
 
     static void save(String name, GenerationConfig config) throws IOException {
@@ -82,7 +96,7 @@ final class PresetRepository {
         PresetData data = read();
         Map<String, GenerationConfig> presets = new LinkedHashMap<>(data.presets());
         presets.put(cleanName, config);
-        write(presets, data.defaultPresetName());
+        write(presets, data.defaultPresetName(), data.ask());
     }
 
     static void delete(String name) throws IOException {
@@ -90,21 +104,31 @@ final class PresetRepository {
         Map<String, GenerationConfig> presets = new LinkedHashMap<>(data.presets());
         presets.remove(name);
         String defaultPresetName = name.equals(data.defaultPresetName()) ? null : data.defaultPresetName();
-        write(presets, defaultPresetName);
+        write(presets, defaultPresetName, data.ask());
     }
 
     static void setDefault(String name) throws IOException {
         PresetData data = read();
         if (!data.presets().containsKey(name)) throw new IOException("Preset does not exist: " + name);
-        write(data.presets(), name);
+        write(data.presets(), name, data.ask());
     }
 
     static void clearDefault() throws IOException {
         PresetData data = read();
-        write(data.presets(), null);
+        write(data.presets(), null, data.ask());
     }
 
-    private static void write(Map<String, GenerationConfig> presets, String defaultPresetName) throws IOException {
+    /** Whether pressing Create New World first shows the World Generation screen. */
+    static boolean asksWhenCreating() {
+        return read().ask();
+    }
+
+    static void setAsksWhenCreating(boolean ask) throws IOException {
+        PresetData data = read();
+        write(data.presets(), data.defaultPresetName(), ask);
+    }
+
+    private static void write(Map<String, GenerationConfig> presets, String defaultPresetName, boolean ask) throws IOException {
         Path file = file();
         Files.createDirectories(file.getParent());
         JsonObject root = new JsonObject();
@@ -112,6 +136,7 @@ final class PresetRepository {
         if (defaultPresetName != null && presets.containsKey(defaultPresetName)) {
             root.addProperty(DEFAULT_PRESET_KEY, defaultPresetName);
         }
+        root.addProperty(ASK_KEY, ask);
         JsonObject presetValues = new JsonObject();
         for (Map.Entry<String, GenerationConfig> entry : presets.entrySet()) {
             presetValues.add(entry.getKey(), PresetCodec.toJson(entry.getValue()));
@@ -126,5 +151,5 @@ final class PresetRepository {
 
     record NamedPreset(String name, GenerationConfig config) {}
 
-    private record PresetData(Map<String, GenerationConfig> presets, String defaultPresetName) {}
+    private record PresetData(Map<String, GenerationConfig> presets, String defaultPresetName, boolean ask) {}
 }

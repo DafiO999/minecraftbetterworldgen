@@ -46,7 +46,7 @@ public final class BetterWorldGeneration {
             LOGGER.warn("The Overworld does not use vanilla's continentalness noise (another world generation mod probably "
                 + "replaces it). Better World Generation's land, terrain and climate controls may have little or no effect.");
         }
-        if (Boolean.getBoolean("betterworldgen.selftest")) SelfTest.runOnServer(server);
+        if (Boolean.getBoolean("betterworldgen.selftest") && server.isDedicatedServer()) SelfTest.runOnServer(server);
     }
 
     public static void onServerStopped() {

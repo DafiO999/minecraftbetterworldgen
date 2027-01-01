@@ -19,7 +19,7 @@
 Your world stays seed-based. The mod doesn't paste in terrain: it steers the large-scale inputs vanilla already uses (continentalness and erosion), and Minecraft still builds the terrain, caves, rivers, surface and biomes from them. Planned mountain ranges become real vanilla mountains with mountain biomes, and the land between them stays ordinary plains, forests and hills.
 
 <p align="center">
-  <img src="images/screenshots/world-generation-screen.jpg" alt="The World Generation screen with the Region layout: continent settings on the left, a live map of five planned continents on the right" width="100%">
+  <img src="images/screenshots/world-generation-screen.jpg" alt="The World Generation screen: cards of ready-made worlds with small maps, and a live map of five planned continents on the right" width="100%">
 </p>
 
 <table>
@@ -39,27 +39,33 @@ Your world stays seed-based. The mod doesn't paste in terrain: it steers the lar
 
 ## Features
 
+### Ready-made worlds
+- 28 presets, from Pangaea and Survival Island to Great Divide, Wetlands and Biome Patchwork. Each card shows a small map of what it makes of **your** seed.
+- The screen opens when you press **Create New World**: pick a card and create the world. You can turn this off on the screen, and it stays away once you set a default preset.
+- Use a preset as it is, or as a start for your own settings. Trying another preset never loses what you set up yourself: **My Own Mix** brings it back.
+
 ### World designer
 - **Layout:** who decides where land and oceans go.
-  - **Natural:** Minecraft places the land, tuned with the Advanced tabs.
+  - **Natural:** Minecraft places the land, tuned on the pages below.
   - **Endless:** your planned continents repeat forever.
   - **Region:** your continents fill a square 1,024 to 65,536 blocks across, with normal land outside it.
   - **Island map:** the same square surrounded by endless ocean.
-- **Planned layouts:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll Layout** picks a new arrangement with the same options.
+- **Planned layouts:** world size, number and size of continents (up to 32), the ocean between them, coastline detail, islands and lakes. **Reroll** picks a new arrangement with the same options.
 - **Mountains:** up to 20 ranges per continent, their length and width, highland plateaus and hilliness. Natural worlds can add these planned ranges on top of Minecraft's own mountains.
 
-### Advanced tabs
+### Minecraft's own land
 - **Land & Water:** ocean amount, continent size, ocean depth, beach width, river frequency and width.
 - **Terrain:** mountain amount, height and size, roughness, erosion, peak ridges.
-- **Climate & Biomes:** temperature, humidity, climate region size.
+- **Climate & Biomes:** temperature, humidity, biome size.
 
-Every Advanced control has an exact **Vanilla** value. A Natural world with everything at Vanilla generates exactly like vanilla.
+Every one of these controls has an exact **Vanilla** value. A Natural world with everything at Vanilla generates exactly like vanilla.
 
 ### Preview and tools
 - A live, zoomable map of the real terrain and biomes for your seed. It shows a rough map almost instantly, then fills in detail outward from spawn.
-- Each setting shows a small picture of what its value does, and a gold frame marks settings you've changed.
+- Each setting has a card with a short explanation and a small picture of what its value does. Gold marks settings you've changed.
+- **Search** finds presets and settings by name.
 - The screen adapts to any window size and GUI scale, down to 320×240.
-- 15 built-in presets, your own named presets, a default preset for new worlds, **Reset** and **Randomize**.
+- **My Presets** keeps your own named presets and a default preset for new worlds. **Reset Page** and **Randomize** start over or surprise you.
 - **Share codes** (`BWG2.…`) to copy settings between players. Older `BWG1.` codes still work.
 - `/betterworldgen info` shows a running world's settings and its share code.
 - Translations: English, German, Spanish, French, Brazilian Portuguese, Russian and Simplified Chinese.
@@ -87,9 +93,11 @@ Minecraft 1.21 and 1.21.2 to 1.21.11 are supported up to Better World Generation
 
 ## Usage
 
-1. Open **Create New World**, go to the **World** tab and select **World Generation…** below **Bonus Chest**.
-2. Pick a layout or a preset, adjust the settings and check the preview.
-3. Select **Done**, then create the world.
+1. Press **Create New World** as usual. The World Generation screen opens before the world is created.
+2. Pick a ready-made world, or adjust the settings on the other pages, and check the preview.
+3. Press **Create New World** again.
+
+You can also open the screen earlier: on the **World** tab, select **World Generation…** below **Bonus Chest**.
 
 Extreme settings can produce unusual terrain, so check the preview first.
 
@@ -106,7 +114,7 @@ On first start the server writes `config/betterworldgen/server.json`, which list
 }
 ```
 
-Built-in preset ids: `vanilla`, `pangaea`, `continents`, `island_map`, `island_chains`, `supercontinent`, `archipelago`, `alpine`, `great_ranges`, `flatlands`, `desert_world`, `frozen_world`, `lush_world`, `riverlands`, `highlands`.
+Built-in preset ids: `vanilla`, `continents`, `pangaea`, `twin_continents`, `endless_continents`, `island_map`, `survival_island`, `island_chains`, `fjordlands`, `lake_country`, `supercontinent`, `archipelago`, `alpine`, `great_ranges`, `great_divide`, `highlands`, `tablelands`, `rolling_hills`, `flatlands`, `riverlands`, `wetlands`, `tropical_coast`, `lush_world`, `desert_world`, `savanna_world`, `frozen_world`, `grand_biomes`, `biome_patchwork`.
 
 Only newly created worlds read this file. Existing worlds keep the settings saved in their `level.dat`.
 
@@ -128,7 +136,7 @@ Better World Generation works in single player and on dedicated servers. It chan
 | Biomes O' Plenty and other TerraBlender biome mods, Regions Unexplored | Everything; their biomes follow your layout and climate. |
 | Tectonic | Layout, mountain ranges, land and river settings, roughness and climate. Tectonic keeps its own ocean depth, mountain height and peaks. |
 
-With Tectonic installed, an **Other Mods** tab lets you choose for each world how the two combine:
+With Tectonic installed, an **Other Mods** page lets you choose for each world how the two combine:
 
 - *Follow Layout* (default) builds Tectonic's land, mountains and rivers on your layout and settings.
 - *Tectonic's Terrain* keeps Tectonic's own land. Then only roughness, beach width and climate apply, and the other settings are greyed out.
@@ -183,6 +191,7 @@ You need Java 17, 21 and 25; Gradle downloads missing toolchains. The Gradle wra
 
 - `scripts/smoke-test.sh <target> [preset-or-share-code]` starts a real dedicated server, generates a world and prints measurements: land share, heights, biomes, spawn and chunk time. It fails if generated chunks don't have the biomes the settings ask for.
 - `scripts/design-test.sh <target[,target…]> [scenarios.json] [seed] [world-settings-json]` measures many designer scenarios in one server start and compares the Create World preview with the generated world column by column. A scenario can set its own `seed`, and `"spawn_only": true` measures only whether players start on land, which makes checking many seeds quick.
+- `./gradlew :<target>:runClientSelftest` photographs every page of the World Generation screen, then creates a world through it and checks that it got the chosen preset.
 - CI runs on every push to `main` and every pull request. Each target gets its own job, five at a time: build, unit tests and smoke test, plus design tests on the oldest and newest Minecraft version of each loader. A last job collects the jars and checks them. For `v*` tags it then publishes the jars on GitHub Releases and uploads them to CurseForge.
 - `BWG_BUILD_ONLY=<target> ./gradlew …` includes just that target in the build, as each CI job does.
 

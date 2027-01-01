@@ -122,7 +122,7 @@ public final class GenerationConfig {
 
     /**
      * Whether a designer setting is used by this config: every one in a designed layout; in a Natural world only the
-     * shape, the planned-mountains choice and, when that is on, the Mountains tab. Advanced settings are always used.
+     * shape, the planned-mountains choice and, when that is on, the Mountains page. Advanced settings are always used.
      */
     public boolean uses(WorldgenSetting setting) {
         if (!setting.isDesigner()) return true;

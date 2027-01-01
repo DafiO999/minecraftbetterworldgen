@@ -103,7 +103,7 @@ public enum WorldgenSetting {
             return this.settings;
         }
 
-        /** Whether the screen shows this category: the other-mods tab only when one of its mods is installed. */
+        /** Whether the screen shows this category: the other-mods page only when one of its mods is installed. */
         public boolean isAvailable() {
             return this != OTHER_MODS || this.settings().stream().anyMatch(WorldgenSetting::isAvailable);
         }

@@ -35,7 +35,21 @@ class LanguageFilesTest {
             assertTrue(english.has(setting.translationKey()), setting.id());
             assertTrue(english.has(setting.translationKey() + ".tooltip"), setting.id());
         }
-        for (BuiltInPreset preset : BuiltInPreset.values()) assertTrue(english.has(preset.translationKey()), preset.id());
+        for (BuiltInPreset preset : BuiltInPreset.values()) {
+            assertTrue(english.has(preset.translationKey()), preset.id());
+            assertTrue(english.has(preset.translationKey() + ".tooltip"), preset.id());
+            if (preset.group() != BuiltInPreset.Group.BASIC) assertTrue(english.has(preset.group().translationKey()), preset.id());
+        }
         for (WorldgenSetting.Category category : WorldgenSetting.Category.values()) assertTrue(english.has(category.translationKey()));
+    }
+
+    /** The cards show which preset is in use by its settings, so no two may have the same. */
+    @Test
+    void everyPresetIsAWorldOfItsOwn() {
+        for (BuiltInPreset one : BuiltInPreset.values()) {
+            for (BuiltInPreset other : BuiltInPreset.values()) {
+                assertTrue(one == other || !one.config().sameValues(other.config()) && !one.id().equals(other.id()), one + " and " + other);
+            }
+        }
     }
 }

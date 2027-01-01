@@ -3,6 +3,7 @@ package com.dafifi.betterworldgen.worldgen;
 import com.dafifi.betterworldgen.GenerationConfig;
 import com.dafifi.betterworldgen.WorldgenRuntime;
 import com.dafifi.betterworldgen.compat.Compat;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
@@ -73,6 +74,21 @@ public final class PreviewSampler {
             Holder<Biome> biome = Compat.biomeAt(this.biomeSource, QuartPos.fromBlock(x), QuartPos.fromBlock(surface),
                 QuartPos.fromBlock(z), this.climate);
             return new Column(height, Compat.biomeName(biome), biome.value().getBaseTemperature());
+        } finally {
+            WorldgenRuntime.setThreadOverride(previous);
+        }
+    }
+
+    /** Where Minecraft's own search would put the world spawn, before it looks for safe ground nearby. Self-test only. */
+    public BlockPos spawn() {
+        WorldgenRuntime.State previous = WorldgenRuntime.threadOverride();
+        WorldgenRuntime.setThreadOverride(this.state);
+        try {
+            //#if MC >= 26.3
+            //$$ return this.generator.getOrigin(this.randomState).getWorldPosition();
+            //#else
+            return this.climate.findSpawnPosition();
+            //#endif
         } finally {
             WorldgenRuntime.setThreadOverride(previous);
         }

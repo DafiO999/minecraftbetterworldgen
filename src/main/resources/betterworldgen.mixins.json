@@ -15,6 +15,7 @@
     "DensityCompilerMixin",
     "DensityCompilerStateMixin",
     "NoiseRouterMixin",
+    "SpawnTargetPointMixin",
 //#else
     "ClimateSamplerMixin",
     "HolderHolderMixin",

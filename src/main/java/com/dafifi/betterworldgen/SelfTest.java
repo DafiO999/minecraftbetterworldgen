@@ -40,8 +40,9 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
  * stops the server.
  *
  * <p>If {@code config/betterworldgen/selftest.json} lists scenarios ({@code [{"name":..., "preset":..., "settings":{...}}]}),
- * each one is measured too, through its own noise router built in memory exactly like the world preview does. That checks
- * many layouts in one server start. Used by scripts/smoke-test.sh and scripts/design-test.sh.
+ * each one is measured too (only its spawn with {@code "spawn_only": true}), through its own noise router built in
+ * memory exactly like the world preview does. That checks many layouts in one server start. Used by
+ * scripts/smoke-test.sh and scripts/design-test.sh.
  */
 public final class SelfTest {
     private static final int GRID = 48;
@@ -124,13 +125,26 @@ public final class SelfTest {
         }
     }
 
+    /** The world spawn and how much of the area Minecraft searches for safe ground around it is above the sea. */
+    private static String spawnGround(PreviewSampler sampler) {
+        BlockPos spawn = sampler.spawn();
+        int dry = 0;
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                if (sampler.column(spawn.getX() + dx * 16, spawn.getZ() + dz * 16).height() > sampler.seaLevel()) dry++;
+            }
+        }
+        return String.format(Locale.ROOT, "spawn=%d,%d spawn_land=%.2f", spawn.getX(), spawn.getZ(), dry / 121.0);
+    }
+
     /** Measures one scenario through the preview's own sampler: what a player would see on the Create World map. */
     private static String runScenario(MinecraftServer server, NoiseBasedChunkGenerator generator, JsonObject scenario) {
         long seed = scenario.has("seed") ? scenario.get("seed").getAsLong() : Compat.seed(server);
         GenerationConfig config = ServerSettings.parse(scenario);
         long start = System.nanoTime();
         PreviewSampler sampler = PreviewSampler.create(generator, server.registryAccess(), config, seed);
-        String result = measure((x, z) -> sampler.column(x, z), config);
+        String result = spawnGround(sampler);
+        if (!scenario.has("spawn_only")) result = measure((x, z) -> sampler.column(x, z), config) + " " + result;
         return result + String.format(Locale.ROOT, " ms=%d", (System.nanoTime() - start) / 1_000_000);
     }
 
